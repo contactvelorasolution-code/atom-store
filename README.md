@@ -1,0 +1,51 @@
+# ATOM Store — Stock mobile
+
+Application mobile-first pour une boutique, avec Vite et Supabase. Frontend statique sur Vercel ; authentification, contrôles des rôles et opérations transactionnelles dans PostgreSQL.
+
+## Installation rapide
+
+1. Créer un **nouveau projet Supabase dédié**.
+2. Exécuter `supabase/INSTALL.sql` une fois dans SQL Editor.
+3. Dans Authentication > Users, créer le compte administrateur avec e-mail et mot de passe, e-mail confirmé.
+4. Remplacer l’e-mail dans `supabase/BOOTSTRAP_ADMIN.sql`, puis exécuter ce script.
+5. Importer le dossier dans un dépôt GitHub privé puis dans Vercel.
+6. Ajouter `VITE_SUPABASE_URL` et `VITE_SUPABASE_PUBLISHABLE_KEY` dans Vercel avant de déployer.
+7. Se connecter et importer l’ancienne sauvegarde JSON dans Paramètres, **avant de créer des produits ou des ventes**.
+
+Lire **GUIDE_DEPLOIEMENT.md** pour les étapes détaillées et **ARCHITECTURE.md** pour les règles métier et limites de cette V1.
+
+## Commandes
+
+Node.js 24 LTS recommandé (minimum 22.12).
+
+```bash
+npm ci
+npm run dev
+npm run build
+```
+
+Copier `.env.example` vers `.env` pour le développement local et renseigner les deux valeurs publiques. Ne jamais ajouter de clé `service_role` ou `sb_secret_` au frontend.
+
+Aucune suite de tests n’est fournie ou exécutée à la demande de l’utilisateur. La compilation de production est distincte de tests fonctionnels ; le SQL doit encore être appliqué à votre Supabase.
+
+## Inclus
+
+- Connexion e-mail/mot de passe et rôles admin, gestionnaire, vendeur.
+- Catalogue, photo redimensionnée, références et emplacement, produit par numéro de série.
+- Entrées, sorties, comptage produit par produit et historique des mouvements.
+- Coût moyen pondéré à la réception avec prix saisi par l’administrateur.
+- Ventes, réservations, livraison, acomptes, paiements partiels, remise admin et annulation totale avec remboursement.
+- Contacts clients/fournisseurs, dépenses, flux espèces/mobile money/virement, marge brute.
+- Factures A4 et tickets 80 mm via impression navigateur ; PDF via « Enregistrer au format PDF ».
+- Export stock et flux en CSV compatible Excel ; archive métier JSON complète ; import initial de la sauvegarde HTML historique.
+- Reprise idempotente des écritures interrompues, actualisation légère toutes les 30 secondes, navigation mobile.
+
+Aucune donnée d’exemple ni ancien mot de passe n’est incorporé au code déployé.
+
+## Interface 1.1 — référence orange
+
+Interface harmonisée avec la référence fournie : sidebar blanche, carte orange dégradée, quatre KPI, histogramme empilé, santé du stock, liste produits et courbe de ventes. Adaptation téléphone avec navigation inférieure et cartes réorganisées. Les autres écrans et formulaires reprennent la même palette.
+
+Pour une base déjà installée, exécuter **supabase/UPDATE_INTERFACE.sql** au lieu de rejouer INSTALL.sql. Pour une base neuve, INSTALL.sql inclut déjà les statistiques. Aucune donnée n’est supprimée par le script UPDATE_INTERFACE.
+
+Les indicateurs mensuels reposent sur les commandes créées au cours de chaque mois et leur statut actuel. Le rapport financier continue d’utiliser les dates des événements (livraison, paiement, remboursement). Aucun objectif ou pourcentage de croissance fictif n’a été ajouté.
