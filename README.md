@@ -102,7 +102,7 @@ Compilation uniquement, sans scénarios de vente ni impressions réelles. Le ren
 
 ## Version 1.7: Profits et audit du mode sombre
 
-- Page Profits réservée aux administrateurs: marge brute, charges enregistrées, résultat d’exploitation estimé avant impôts, taux de marque/marge, panier moyen, retours/remises, contributions par produit/catégorie/vendeur, créances et stock actuel, écarts de stock et indicateurs de qualité. Export CSV du rapport complet.
+- Page Profits réservée aux administrateurs: marge brute, charges enregistrées, résultat d’exploitation estimé, taux de marque/marge, panier moyen, retours/remises, contributions par produit/catégorie/vendeur, créances et stock actuel, écarts de stock et indicateurs de qualité. Export CSV du rapport complet.
 - Graphique des profits du dashboard: 7 jours, mois ou année. La page Profits ajoute une période personnalisée et compare les résultats à la fenêtre immédiatement précédente de même durée, dont les dates sont affichées.
 - Appliquer `supabase/UPDATE_PROFITS.sql` après les scripts précédents avant de déployer le frontend. Fonctions privées gardées par le profil actif administrateur; wrapper public invoker avec EXECUTE seulement pour authenticated.
 - Retrait des pages État & améliorations/Aide & raccourcis, des textes d’aide éditoriaux et du pied de page de l’application. Les notes métier saisies, erreurs et confirmations sont conservées.
@@ -113,7 +113,7 @@ Compilation uniquement, sans scénarios de vente ni impressions réelles. Le ren
 
 Les marchandises sont reconnues à la livraison, les retours à l’annulation. Coûts issus des instantanés des articles. Les remises sont ventilées au centime selon la méthode des plus grands restes pour que les détails produit et catégorie retombent sur les totaux. Les frais de livraison facturés sont distincts de la marge sur marchandises. Les achats de marchandises payés sont exclus des charges du résultat afin de ne pas déduire deux fois le stock; les autres catégories de dépenses sont des charges de la période, diminuées des corrections à leur date.
 
-Résultat estimé = CA marchandises net − coût vendu + livraison facturée − charges enregistrées. Il ne prétend pas intégrer des impôts, amortissements, intérêts ou charges qui n’ont pas été saisis. Aucun seuil de rentabilité exact ni ROI du capital n’est inventé: la répartition charges fixes/variables et le capital moyen ne sont pas disponibles.
+Résultat estimé = CA marchandises net − coût vendu + livraison facturée − charges enregistrées. Le résultat dépend des coûts et charges enregistrés. Aucun seuil de rentabilité exact ni ROI du capital n’est inventé: la répartition charges fixes/variables et le capital moyen ne sont pas disponibles.
 
 Les sorties et corrections d’inventaire sont présentées séparément avec leur valorisation historique. Le résultat après écarts de stock reste une estimation, à distinguer du résultat de base; s’il manque une valorisation de mouvement, cet indicateur est indisponible. Des coûts d’achat manquants/nuls et les factures importées sont signalés comme faits de qualité des données.
 
