@@ -1,0 +1,1400 @@
+import { createClient } from "@supabase/supabase-js";
+import "./styles.css";
+import "./reference.css";
+
+const paths = {
+  bell: "M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4",
+  calendar: "M4 5h16v16H4Zm0 5h16M8 3v4m8-4v4",
+  grid: "M3 3h7v7H3Zm11 0h7v7h-7ZM3 14h7v7H3Zm11 0h7v7h-7Z",
+  target:
+    "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18m0 5a4 4 0 1 0 0 8 4 4 0 0 0 0-8m0 3v2",
+  home: "M3 10 12 3l9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1Z",
+  box: "m12 3 9 5v8l-9 5-9-5V8Zm0 9 9-4M12 12 3 8m9 4v9M7.5 5.5l9 5",
+  orders: "M7 3h10v3h3v15H4V6h3Zm0 0v5h10V3M8 12h8M8 16h5",
+  plus: "M12 5v14M5 12h14",
+  search: "M21 21l-5-5M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0",
+  arrow: "M5 12h14m-5-5 5 5-5 5",
+  down: "M12 4v16m-6-6 6 6 6-6M4 4h4m8 0h4",
+  up: "M12 20V4m-6 6 6-6 6 6M4 20h4m8 0h4",
+  history: "M3 11a9 9 0 1 1 2 7M3 4v7h7m2-4v5l3 2",
+  more: "M5 12h.01M12 12h.01M19 12h.01",
+  close: "m6 6 12 12M6 18 18 6",
+  refresh: "M20 7v5h-5M4 17v-5h5M6 6a8 8 0 0 1 14 6M4 12a8 8 0 0 0 14 6",
+  settings:
+    "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8M9 3h6l1 4 4 1v8l-4 1-1 4H9l-1-4-4-1V8l4-1Z",
+  wallet: "M3 6h17v15H3Zm0 0V3h14v3m-1 6h5v5h-5Z",
+  chart: "M4 3v18h17M8 17v-5m5 5V7m5 10V4",
+  users:
+    "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8m8 1a4 4 0 0 1 0 7m1 4a4 4 0 0 1 4 4v2",
+  check: "m5 12 4 4L19 6",
+  logout: "M10 3H4v18h6m4-14 5 5-5 5m-6-5h11",
+  print: "M6 9V3h12v6M6 17H3V9h18v8h-3M6 14h12v7H6Z",
+  count: "M5 3h14v18H5Zm4 4h6m-6 4h1m4 0h1m-6 4h1m4 0h1",
+  tag: "M3 3h8l10 10-8 8L3 11Zm4 4h.01",
+};
+const ic = (name, cls = "") =>
+  `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[name] || paths.box}"/></svg>`;
+const esc = (v) =>
+  String(v ?? "").replace(
+    /[&<>"']/g,
+    (c) =>
+      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[
+        c
+      ],
+  );
+const money = (n) =>
+  new Intl.NumberFormat("fr-MG", { maximumFractionDigits: 2 }).format(
+    Number(n) || 0,
+  ) + " Ar";
+const number = (n) => new Intl.NumberFormat("fr-FR").format(Number(n) || 0);
+const date = (v) =>
+  v
+    ? new Intl.DateTimeFormat("fr-FR", {
+        timeZone: "Indian/Antananarivo",
+        dateStyle: "short",
+        timeStyle: "short",
+      }).format(new Date(v))
+    : "—";
+const today = () => {
+  const p = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Indian/Antananarivo",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date());
+  return ["year", "month", "day"]
+    .map((k) => p.find((x) => x.type === k).value)
+    .join("-");
+};
+const dayOf = (v) => {
+  const p = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Indian/Antananarivo",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date(v));
+  return ["year", "month", "day"]
+    .map((k) => p.find((x) => x.type === k).value)
+    .join("-");
+};
+const $ = (q, root = document) => root.querySelector(q);
+const app = $("#app"),
+  modal = $("#modal");
+const PAY = ["Espèces", "MVola", "Orange Money", "Airtel Money", "Virement"];
+const roles = {
+  admin: "Administrateur",
+  gestionnaire: "Gestionnaire de stock",
+  vendeur: "Vendeur",
+};
+const kinds = {
+  receipt: "Réception",
+  out: "Sortie",
+  inventory: "Inventaire",
+  sale: "Vente",
+  cancel: "Annulation / retour",
+  reserve: "Réservation",
+  opening: "Stock initial",
+};
+let db = null,
+  session = null,
+  page = "dashboard",
+  query = "",
+  filter = "all",
+  orderOffset = 0,
+  movementOffset = 0,
+  cart = [],
+  busy = false,
+  refreshing = false,
+  toastTimer,
+  pending = null,
+  lastSync = "",
+  reportData = null,
+  reportFrom = today().slice(0, 7) + "-01",
+  reportTo = today();
+const admin = () => db?.me.role === "admin";
+const stocker = () => db?.me.role !== "vendeur";
+const activeProducts = () => db.products.filter((p) => p.active);
+const getP = (id) => db.products.find((p) => p.id === id);
+const getO = (id) => db.orders.find((o) => o.id === id);
+const action = (name, label, icon = "", extra = "", cls = "") =>
+  `<button type="button" class="btn ${cls}" data-action="${name}" ${extra}>${icon ? ic(icon) : ""}${esc(label)}</button>`;
+const options = (list, value) =>
+  list
+    .map(
+      (x) =>
+        `<option value="${esc(x)}" ${x === value ? "selected" : ""}>${esc(x)}</option>`,
+    )
+    .join("");
+const field = (label, name, value = "", type = "text", extra = "") =>
+  `<label>${esc(label)}<input type="${type}" name="${name}" value="${esc(value)}" ${extra}></label>`;
+const empty = (text, icon = "box") =>
+  `<div class="empty">${ic(icon)}${esc(text)}</div>`;
+const badge = (text, cls = "") =>
+  `<span class="badge ${cls}">${esc(text)}</span>`;
+const no = (o) => "F-" + String(o.no).padStart(4, "0");
+const safeImage = (v) =>
+  /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(v || "") ||
+  /^https:\/\//.test(v || "")
+    ? esc(v)
+    : "";
+const pendingKey = () => `atom-pending-${session?.user.id}`;
+function notify(message, error = false) {
+  clearTimeout(toastTimer);
+  const t = $("#toast");
+  t.textContent = message;
+  t.className = "visible" + (error ? " error" : "");
+  toastTimer = setTimeout(() => (t.className = ""), 6500);
+}
+function errorText(e) {
+  if (e?.code === "23505")
+    return "Cette référence ou ce numéro de série existe déjà.";
+  if (e?.code === "23514" || e?.code === "23502" || e?.code === "22P02")
+    return "Une valeur est invalide ou manquante. Vérifiez les champs.";
+  if (e?.message?.includes("Invalid login"))
+    return "E-mail ou mot de passe incorrect.";
+  if (e?.message?.includes("Failed to fetch"))
+    return "Connexion interrompue. Vérifiez votre réseau.";
+  return e?.message || "Opération impossible. Réessayez.";
+}
+function closeModal() {
+  if (busy) return;
+  modal.close();
+  modal.innerHTML = "";
+}
+function openModal(title, body) {
+  modal.innerHTML = `<div class="modal-title"><h2 id="modal-title">${esc(title)}</h2>${action("close", "", "close", 'aria-label="Fermer"', "icon")}</div>${body}`;
+  if (!modal.open) modal.showModal();
+  modal.scrollTop = 0;
+}
+const form = (name, body, submit = "Enregistrer") =>
+  `<form id="${name}" class="form">${body}<div class="modal-error" role="alert"></div><div class="modal-actions">${action("close", "Annuler")}<button class="btn primary" type="submit">${esc(submit)}</button></div></form>`;
+const disabledBefore = new WeakMap();
+function setBusy(value) {
+  busy = value;
+  document.querySelectorAll("button").forEach((b) => {
+    if (value) {
+      disabledBefore.set(b, b.disabled);
+      b.disabled = true;
+    } else if (disabledBefore.has(b)) {
+      b.disabled = disabledBefore.get(b);
+      disabledBefore.delete(b);
+    }
+  });
+}
+const url = import.meta.env.VITE_SUPABASE_URL,
+  key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+const configured =
+  !!url &&
+  /^https:\/\/[^/]+\.supabase\.co\/?$/.test(url) &&
+  !!key &&
+  !key.includes("YOUR_") &&
+  !key.startsWith("sb_secret_") &&
+  (() => {
+    try {
+      return JSON.parse(atob(key.split(".")[1])).role !== "service_role";
+    } catch {
+      return true;
+    }
+  })();
+const client = configured
+  ? createClient(url, key, {
+      auth: {
+        persistSession: true,
+        autoRefreshToken: true,
+        detectSessionInUrl: true,
+      },
+    })
+  : null;
+function loadPending() {
+  try {
+    pending = JSON.parse(sessionStorage.getItem(pendingKey()) || "null");
+  } catch {
+    pending = null;
+  }
+}
+async function fetchState(exportAll = false) {
+  const { data, error } = await client.rpc("atom_state", {
+    p_export: exportAll,
+    p_order_offset: orderOffset,
+    p_movement_offset: movementOffset,
+  });
+  if (error) throw error;
+  return data;
+}
+async function refresh(show = true) {
+  if (refreshing || busy || !session) return;
+  refreshing = true;
+  const uid = session.user.id;
+  try {
+    const data = await fetchState();
+    if (session?.user.id !== uid) return;
+    db = data;
+    lastSync = new Date().toLocaleTimeString("fr-FR", {
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+    if (show && !modal.open && !document.activeElement?.closest("form"))
+      render();
+  } catch (e) {
+    if (!db) {
+      app.innerHTML = `<div class="login-main"><div class="login-box"><h2>Accès à activer</h2><p>${esc(errorText(e))}</p>${action("refresh", "Réessayer", "refresh")}${action("logout", "Se déconnecter", "logout")}</div></div>`;
+    } else notify(errorText(e), true);
+  } finally {
+    refreshing = false;
+  }
+}
+async function mutate(kind, payload) {
+  if (!navigator.onLine)
+    throw new Error("Pas de connexion. Aucune opération envoyée.");
+  const signature = JSON.stringify(payload);
+  if (
+    pending &&
+    (pending.action !== kind || JSON.stringify(pending.payload) !== signature)
+  )
+    throw new Error(
+      "Une opération attend confirmation. Utilisez « Reprendre » avant de continuer.",
+    );
+  if (!pending) {
+    pending = { action: kind, payload, request: crypto.randomUUID() };
+    try {
+      sessionStorage.setItem(pendingKey(), JSON.stringify(pending));
+    } catch {
+      pending = null;
+      throw new Error(
+        "Le navigateur ne permet pas de sécuriser cette opération. Libérez de l’espace ou autorisez le stockage.",
+      );
+    }
+  }
+  const { data, error } = await client.rpc("atom_mutate", {
+    p_action: pending.action,
+    p_payload: pending.payload,
+    p_request: pending.request,
+  });
+  if (error) {
+    if (error.code) {
+      sessionStorage.removeItem(pendingKey());
+      pending = null;
+    }
+    throw error;
+  }
+  sessionStorage.removeItem(pendingKey());
+  pending = null;
+  return data;
+}
+async function save(kind, payload, after) {
+  if (busy) return;
+  setBusy(true);
+  try {
+    const result = await mutate(kind, payload);
+    modal.close();
+    modal.innerHTML = "";
+    reportData = null;
+    try {
+      db = await fetchState();
+      lastSync = new Date().toLocaleTimeString("fr-FR", {
+        hour: "2-digit",
+        minute: "2-digit",
+      });
+      render();
+    } catch (e) {
+      notify(
+        "Enregistré. Actualisez pour récupérer les dernières données.",
+        true,
+      );
+    }
+    if (after) await after(result);
+    else notify("Enregistré avec succès.");
+  } catch (e) {
+    const err = $(".modal-error", modal);
+    if (err) err.textContent = errorText(e);
+    else notify(errorText(e), true);
+    if (!modal.open && db) render();
+  } finally {
+    setBusy(false);
+  }
+}
+function loginView() {
+  db = null;
+  app.innerHTML = `<div class="login"><section class="login-art"><div class="brand"><img src="/icon.svg" alt=""><div><strong>ATOM</strong><small>GESTION DE STOCK</small></div></div><div><div class="eyebrow" style="color:#a9bd93;margin-bottom:22px">CHAQUE PRODUIT COMPTE</div><h1>Votre stock.<br>En toute clarté.</h1><p>Réceptions, ventes et inventaires : un espace simple pour garder le contrôle de votre boutique.</p></div><div class="art-box">${ic("box")} ATOM Store · Gestion de stock</div></section><section class="login-main"><div class="login-box"><div class="brand"><img src="/icon.svg" alt=""><div><strong>ATOM</strong><small>GESTION DE STOCK</small></div></div><h2>Bienvenue.</h2><p>Connectez-vous à votre espace de gestion.</p><form id="login" class="form">${field("Adresse e-mail", "email", "", "email", 'required autocomplete="username"')}${field("Mot de passe", "password", "", "password", 'required autocomplete="current-password"')}<div class="modal-error" role="alert"></div><button class="btn primary" type="submit">Se connecter ${ic("arrow")}</button></form><p class="connection-note">Accès réservé aux comptes autorisés par votre administrateur.</p><button type="button" class="link-button" data-action="activate-owner" style="width:100%;margin-top:12px">Première connexion administrateur</button></div></section></div>`;
+}
+const navigation = [
+  ["dashboard", "Vue d’ensemble", "home"],
+  ["products", "Produits", "box"],
+  ["orders", "Commandes", "orders"],
+  ["movements", "Mouvements", "history"],
+  ["contacts", "Contacts", "users"],
+  ["finance", "Caisse & rapports", "wallet"],
+  ["settings", "Paramètres", "settings"],
+  ["account", "Mon compte", "users"],
+];
+function navAllowed(n) {
+  return (
+    !(["finance", "settings"].includes(n[0]) && !admin()) &&
+    !(n[0] === "movements" && !stocker())
+  );
+}
+function render() {
+  if (!db) return;
+  const title = navigation.find((n) => n[0] === page)?.[1] || "ATOM Store";
+  const primary = navigation
+    .filter(navAllowed)
+    .filter((n) => !["account", "settings"].includes(n[0]));
+  const secondary = navigation
+    .filter(navAllowed)
+    .filter((n) => ["account", "settings"].includes(n[0]));
+  const navButtons = (items) =>
+    items
+      .map(
+        (n) =>
+          `<button data-action="nav" data-page="${n[0]}" class="${page === n[0] ? "active" : ""}" ${page === n[0] ? 'aria-current="page"' : ""}>${ic(n[2])}<span>${n[1]}</span></button>`,
+      )
+      .join("");
+  app.innerHTML = `<div class="layout"><aside class="sidebar"><div class="brand"><img src="/icon.svg" alt=""><div><strong>ATOM<span class="brand-dot">.</span></strong><small>STORE · INVENTORY</small></div></div><div class="shop-card"><span class="shop-avatar">${ic("box")}</span><div><strong>${esc(db.settings.shop)}</strong><small>${esc(roles[db.me.role])}</small></div></div><div class="nav-caption">ESPACE DE TRAVAIL</div><nav class="nav" aria-label="Navigation principale">${navButtons(primary)}</nav><div class="nav-caption secondary-caption">GESTION</div><nav class="nav" aria-label="Compte et configuration">${navButtons(secondary)}<button data-action="help">${ic("count")}<span>Aide & raccourcis</span></button></nav><div class="side-bottom"><div class="side-user"><span class="avatar">${esc(db.me.name.charAt(0).toUpperCase())}</span><div><strong>${esc(db.me.name)}</strong><small>${esc(roles[db.me.role])}</small></div></div><button class="logout-button" data-action="logout">${ic("logout")}Se déconnecter</button></div></aside><div class="workspace"><header class="top"><div class="top-title"><small>Bienvenue, ${esc(db.me.name.split(" ")[0])}</small><h1>${esc(page === "dashboard" ? db.settings.shop : title)}</h1></div><div class="top-tools"><form id="global-search" class="global-search">${ic("search")}<input name="q" type="search" placeholder="Rechercher un produit…" aria-label="Rechercher un produit"><kbd>↵</kbd></form><div class="sync ${navigator.onLine ? "" : "off"}"><i></i><span>${navigator.onLine ? "À jour " + lastSync : "Hors connexion"}</span></div>${action("alerts", "", "bell", 'aria-label="Alertes de stock"', `icon notification-button ${activeProducts().some((p) => p.qty - p.reserved <= p.minimum) ? "has-alert" : ""}`)}${action("refresh", "", "refresh", 'aria-label="Actualiser"', "icon")}${admin() ? action("nav", "", "settings", 'data-page="settings" aria-label="Paramètres"', "icon settings-shortcut") : ""}</div></header><main class="main"><div class="page-heading"><div><div class="eyebrow">VOTRE ESPACE DE GESTION</div><h2>${esc(title)}</h2></div><div class="today-label">${ic("calendar")}${esc(new Intl.DateTimeFormat("fr-FR", { timeZone: "Indian/Antananarivo", dateStyle: "long" }).format(new Date()))}</div></div>${pending ? `<div class="notice error">Une opération reste à confirmer. Reprenez-la pour éviter un double enregistrement. ${action("retry", "Reprendre", "refresh")}</div>` : ""}<div id="view">${views[page]()}</div><footer class="app-footer"><span>ATOM Store</span><span>Chaque produit compte.</span></footer></main></div><nav class="bottom-nav" aria-label="Navigation mobile">${[
+    ["dashboard", "Accueil", "home"],
+    ["products", "Stock", "box"],
+    ["sale", "Vendre", "plus"],
+    ["orders", "Ventes", "orders"],
+    ["more", "Plus", "more"],
+  ]
+    .map(
+      (n) =>
+        `<button data-action="${n[0] === "sale" ? "new-sale" : n[0] === "more" ? "more" : "nav"}" ${!["sale", "more"].includes(n[0]) ? `data-page="${n[0]}"` : ""} class="${page === n[0] ? "active " : ""}${n[0] === "sale" ? "new-sale" : ""}">${ic(n[2])}<span>${n[1]}</span></button>`,
+    )
+    .join("")}</nav></div>`;
+}
+function kpi(label, value, foot = "", accent = false) {
+  return `<div class="kpi ${accent ? "accent" : ""}"><small>${esc(label)}</small><strong>${esc(value)}</strong><div class="foot">${esc(foot)}</div></div>`;
+}
+let dashboardCategory = "all";
+function miniKpi(label, value, caption, icon) {
+  return `<article class="mini-kpi"><div class="mini-kpi-heading"><span class="kpi-symbol">${ic(icon)}</span><span>${esc(label)}</span><span class="live-tag">Actuel</span></div><div class="mini-kpi-bottom"><strong>${esc(value)}</strong><small>${esc(caption)}</small></div></article>`;
+}
+function monthName(value) {
+  const [y, m] = value.split("-").map(Number);
+  return new Intl.DateTimeFormat("fr-FR", {
+    month: "short",
+    timeZone: "UTC",
+  }).format(new Date(Date.UTC(y, m - 1, 1)));
+}
+function sparkline(values, hero = false) {
+  if (!values.length || !values.some((v) => v !== 0))
+    return `<div class="spark-empty ${hero ? "on-orange" : ""}">${hero ? "Les ventes dessineront votre courbe." : "Aucune vente sur cette période."}</div>`;
+  const width = 460,
+    height = hero ? 116 : 140,
+    pad = 12,
+    max = Math.max(1, ...values),
+    step = (width - pad * 2) / Math.max(1, values.length - 1);
+  const points = values.map((v, i) => [
+    pad + i * step,
+    height - pad - (v / max) * (height - pad * 2),
+  ]);
+  // Cubic interpolation with horizontal tangents keeps the curve inside data intervals.
+  let path = `M ${points[0].join(" ")}`;
+  points.slice(1).forEach((p, i) => {
+    const previous = points[i],
+      mid = (previous[0] + p[0]) / 2;
+    path += ` C ${mid} ${previous[1]}, ${mid} ${p[1]}, ${p[0]} ${p[1]}`;
+  });
+  const area =
+    path + ` L ${points.at(-1)[0]} ${height} L ${points[0][0]} ${height} Z`;
+  return `<svg class="sparkline ${hero ? "hero-sparkline" : ""}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${hero ? "Évolution mensuelle des articles livrés" : "Évolution mensuelle des ventes"}"><path class="spark-area" d="${area}"/><path class="spark-stroke" d="${path}"/>${hero ? `<circle cx="${points.at(-1)[0]}" cy="${points.at(-1)[1]}" r="4" fill="white"/>` : ""}</svg>`;
+}
+function monthlyChart(months) {
+  const width = 780,
+    height = 265,
+    left = 45,
+    bottom = 35,
+    top = 15,
+    plot = height - bottom - top,
+    step = (width - left - 15) / months.length,
+    max = Math.max(
+      1,
+      ...months.map(
+        (m) => Number(m.delivered) + Number(m.reserved) + Number(m.cancelled),
+      ),
+    );
+  const ceiling = Math.max(4, Math.ceil(max / 4) * 4);
+  let grid = "",
+    bars = "";
+  for (let i = 0; i <= 4; i++) {
+    const value = (ceiling * i) / 4,
+      y = height - bottom - (value / ceiling) * plot;
+    grid += `<line x1="${left}" y1="${y}" x2="${width - 10}" y2="${y}" stroke="#edf0f4"/><text x="${left - 12}" y="${y + 4}" text-anchor="end">${number(value)}</text>`;
+  }
+  months.forEach((m, i) => {
+    let y = height - bottom;
+    const x = left + step * i + step * 0.4,
+      w = Math.max(7, step * 0.18);
+    [
+      ["delivered", "#359bff"],
+      ["reserved", "#ff8d48"],
+      ["cancelled", "#ffc04b"],
+    ].forEach(([key, color]) => {
+      const h = (Number(m[key]) / ceiling) * plot;
+      y -= h;
+      bars += `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="1.5" fill="${color}"><title>${esc(m.month)} · ${key === "delivered" ? "Livrés" : key === "reserved" ? "Réservés" : "Annulés"} : ${number(m[key])}</title></rect>`;
+    });
+    bars += `<text x="${x + w / 2}" y="${height - 10}" text-anchor="middle">${esc(monthName(m.month))}</text>`;
+  });
+  return `<div class="monthly-chart"><svg viewBox="0 0 ${width} ${height}" role="img" aria-label="Quantités livrées, réservées et annulées par mois, sur douze mois">${grid}${bars}</svg></div>`;
+}
+const views = {
+  dashboard() {
+    const products = activeProducts(),
+      low = products.filter((p) => p.qty - p.reserved <= p.minimum);
+    const months = db.dashboard?.months || [],
+      last = months.at(-1),
+      available = products.reduce((sum, p) => sum + p.qty - p.reserved, 0),
+      reserved = products.reduce((sum, p) => sum + p.reserved, 0);
+    const categories = new Set(
+      products.map((p) => p.category.trim()).filter(Boolean),
+    ).size;
+    const healthy = products.filter(
+        (p) => p.qty - p.reserved > p.minimum,
+      ).length,
+      rate = products.length
+        ? Math.round((healthy / products.length) * 100)
+        : 0;
+    const sold = new Map(
+      (db.dashboard?.product_sales || []).map((p) => [p.id, Number(p.qty)]),
+    );
+    const visible = products
+      .filter(
+        (p) => dashboardCategory === "all" || p.category === dashboardCategory,
+      )
+      .sort(
+        (a, b) =>
+          (sold.get(b.id) || 0) - (sold.get(a.id) || 0) ||
+          a.name.localeCompare(b.name),
+      )
+      .slice(0, 6);
+    const categoryTabs = [
+      ...new Set(products.map((p) => p.category).filter(Boolean)),
+    ].slice(0, 3);
+    return `<section class="dashboard-overview"><article class="hero-stat"><div class="hero-title">${admin() ? "Valeur du stock au coût moyen" : "Unités en stock physique"}${ic("wallet")}</div><strong>${admin() ? money(products.reduce((sum, p) => sum + Number(p.buy) * p.qty, 0)) : number(available + reserved)}</strong><div class="hero-meta"><span>${ic("check")}Stock actuel</span><small>${number(products.length)} références actives</small></div>${sparkline(
+      months.map((m) => Number(m.delivered)),
+      true,
+    )}<div class="hero-caption">Activité des ventes · 12 derniers mois</div></article><div class="overview-kpis">${miniKpi("Produits", number(products.length), "Références actives", "box")}${miniKpi("Catégories", number(categories), "Dans votre catalogue", "grid")}${miniKpi("Articles livrés", last ? number(last.delivered) : "—", "Commandes créées ce mois", "orders")}${miniKpi(admin() ? "Ventes du mois" : "Stock réservé", admin() ? (last ? money(last.sales) : "—") : number(reserved), admin() ? "Livrées · hors frais livraison" : "En attente de livraison", "wallet")}</div></section><section class="dashboard-content"><article class="panel sales-chart-panel"><div class="panel-title"><div><h2>Activité des ventes</h2><small>Quantités par mois de commande</small></div><span class="period-pill">${ic("calendar")}12 mois</span></div>${months.length ? monthlyChart(months) : empty("Les statistiques ne sont pas encore disponibles.", "chart")}<div class="chart-legend"><span><i class="legend-blue"></i>Livrés</span><span><i class="legend-orange"></i>Réservés</span><span><i class="legend-yellow"></i>Annulés</span></div></article><article class="panel stock-health"><div class="panel-title"><h2>Santé du stock</h2>${ic("target")}</div><div class="stock-health-body"><div class="health-value">${rate}<span>%</span></div><p>des références au-dessus du seuil d’alerte</p><div class="health-progress" role="progressbar" aria-label="Produits au-dessus du seuil d’alerte" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${rate}"><span style="width:${rate}%"></span></div><div class="health-numbers"><span>${number(healthy)} références saines</span><b>${number(products.length)} au total</b></div><div class="health-description">${low.length ? `${number(low.length)} référence(s) à réapprovisionner. Consultez les alertes pour préparer vos prochaines entrées.` : "Votre catalogue ne présente aucune alerte de stock."}</div>${action("alerts", "Voir les alertes", "arrow", "", "primary")}</div></article><article class="panel dashboard-products"><div class="panel-title"><div><h2>Produits</h2><small>Les plus vendus · historique complet</small></div>${action("nav", "Catalogue", "arrow", 'data-page="products"', "text-button")}</div><div class="category-tabs"><button data-action="dashboard-category" data-category="all" class="${dashboardCategory === "all" ? "active" : ""}">Tous</button>${categoryTabs.map((c) => `<button data-action="dashboard-category" data-category="${esc(c)}" class="${dashboardCategory === c ? "active" : ""}">${esc(c)}</button>`).join("")}</div><div class="dashboard-product-list">${visible.length ? visible.map((p, i) => `<button class="dashboard-product-row" data-action="product-detail" data-id="${esc(p.id)}"><span class="product-rank">${i + 1}.</span><span class="product-miniature">${safeImage(p.photo) ? `<img src="${safeImage(p.photo)}" alt="" loading="lazy">` : ic("box")}</span><span class="dashboard-product-name"><strong>${esc(p.name)}</strong><small>${esc(p.category || "Non classé")}</small></span><span class="dashboard-product-price"><small>Prix</small><strong>${money(p.sell)}</strong></span><span class="dashboard-product-sold"><small>Vendus</small><strong>${number(sold.get(p.id) || 0)}</strong></span><span class="row-more">${ic("more")}</span></button>`).join("") : empty("Ajoutez vos premiers produits pour commencer.")}</div></article><article class="panel statistics-panel"><div class="panel-title"><h2>${admin() ? "Statistiques des ventes" : "Articles livrés"}</h2></div><div class="statistics-body"><strong>${months.length ? (admin() ? money(months.reduce((sum, m) => sum + Number(m.sales), 0)) : number(months.reduce((sum, m) => sum + Number(m.delivered), 0))) : "—"}</strong><small>Sur les 12 derniers mois de commande</small>${sparkline(months.map((m) => Number(admin() ? m.sales : m.delivered)))}<div class="statistics-labels"><span>${months[0] ? monthName(months[0].month) : "Début"}</span><span>${last ? monthName(last.month) : "Aujourd’hui"}</span></div><div class="statistics-foot">Statuts actuels des commandes, hors commandes annulées.</div></div></article></section><div class="quick dashboard-quick">${stocker() ? `<button data-action="stock-start" data-kind="receipt">${ic("down")}<span><strong>Recevoir du stock</strong><small>Enregistrer une entrée</small></span></button><button data-action="stock-start" data-kind="inventory">${ic("count")}<span><strong>Compter le stock</strong><small>Vérifier les quantités</small></span></button>` : `<button data-action="nav" data-page="products">${ic("box")}<span><strong>Consulter le stock</strong><small>Disponibilité</small></span></button><button data-action="nav" data-page="orders">${ic("orders")}<span><strong>Commandes</strong><small>Livraisons et paiements</small></span></button>`}<button data-action="new-sale">${ic("plus")}<span><strong>Nouvelle vente</strong><small>Créer une commande</small></span></button></div>`;
+  },
+  products() {
+    return `<div class="toolbar"><div class="search">${ic("search")}<input id="search-products" type="search" value="${esc(query)}" placeholder="Nom, référence, série…" aria-label="Rechercher un produit"></div><select id="stock-filter" aria-label="Filtrer le stock"><option value="all" ${filter === "all" ? "selected" : ""}>Tous les produits</option><option value="low" ${filter === "low" ? "selected" : ""}>Stock faible</option><option value="out" ${filter === "out" ? "selected" : ""}>Rupture</option><option value="archived" ${filter === "archived" ? "selected" : ""}>Archivés</option></select>${admin() ? action("new-product", "Produit", "plus", "", "primary") : ""}${action("export-products", "CSV", "down")}</div><div id="products-results">${productResults()}</div>`;
+  },
+  orders() {
+    return `<div class="toolbar"><div class="search">${ic("search")}<input id="search-orders" type="search" value="${esc(query)}" placeholder="Facture, client ou téléphone…" aria-label="Rechercher dans cette page"></div>${action("new-sale", "Nouvelle vente", "plus", "", "primary")}</div><div class="form-hint" style="margin-bottom:15px">Recherche dans les 100 commandes de cette page.</div><div id="orders-results">${orderResults()}</div>`;
+  },
+  movements() {
+    return `<div class="toolbar"><div class="search">${ic("search")}<input id="search-movements" type="search" value="${esc(query)}" placeholder="Produit, motif, référence…" aria-label="Rechercher les mouvements de cette page"></div>${action("stock-start", "Entrée", "down", 'data-kind="receipt"', "primary")}${action("stock-start", "Sortie", "up", 'data-kind="out"')}${action("stock-start", "Inventaire", "count", 'data-kind="inventory"')}</div><div id="movements-results">${movementResults()}</div>`;
+  },
+  contacts() {
+    const list = db.contacts.filter((c) =>
+      `${c.name} ${c.phone}`.toLowerCase().includes(query.toLowerCase()),
+    );
+    return `<div class="toolbar"><div class="search">${ic("search")}<input id="search-contacts" type="search" value="${esc(query)}" placeholder="Nom ou téléphone…" aria-label="Rechercher un contact"></div>${action("new-contact", "Ajouter", "plus", "", "primary")}</div><div id="contacts-results">${contactResults(list)}</div>`;
+  },
+  finance() {
+    return `<div class="toolbar">${action("report-load", "Actualiser le rapport", "chart", "", "primary")}${action("expense", "Dépense", "plus")}${action("export-finance", "Exporter CSV", "down")}</div><div class="panel" style="margin-bottom:18px"><div class="panel-body report-filters"><label>Du<input type="date" id="report-from" value="${reportFrom}"></label><label>Au<input type="date" id="report-to" value="${reportTo}"></label>${action("report-load", "Appliquer", "check")}</div></div><div id="finance-results">${reportData ? financeResults() : empty("Chargez le rapport pour consulter les chiffres de la période.", "chart")}</div>`;
+  },
+  settings() {
+    return `<div class="settings-sections"><section class="panel"><h2>La boutique</h2><div class="panel-body"><form id="settings-form" class="form">${field("Nom", "shop", db.settings.shop, "text", 'required maxlength="200"')}${field("Téléphone", "phone", db.settings.phone, "tel")}${field("Adresse", "address", db.settings.address)}<div class="modal-error" role="alert"></div><button class="btn primary" type="submit">Enregistrer</button></form></div></section><section class="panel"><h2>Équipe & autorisations</h2><div class="panel-body">${db.profiles.map((u) => `<div class="user-row"><div><strong>${esc(u.name)}</strong><small>${esc(roles[u.role])} · ${u.active ? "Actif" : "Désactivé"}</small></div>${u.id !== db.me.id ? action("edit-profile", "Modifier", "", `data-id="${u.id}"`) : badge("Vous")}</div>`).join("")}<div style="margin-top:15px">${action("new-profile", "Autoriser un compte", "plus")}</div><p class="form-hint" style="margin-top:12px">Créez d’abord le compte e-mail dans Supabase Authentication. Aucune inscription publique ne donne accès aux données.</p></div></section><section class="panel"><h2>Données & sauvegardes</h2><div class="panel-body form"><p class="help-text">Export complet des données métier, sans mots de passe. L’import initial accepte la sauvegarde de l’ancien HTML et exige une base vide.</p>${action("backup", "Exporter la sauvegarde", "down")}${action("import", "Importer l’ancienne sauvegarde", "up")}<p class="form-hint">La sauvegarde de cette version est un export d’archive. Elle ne remplace pas les sauvegardes PostgreSQL et ne se réimporte pas avec l’import historique.</p></div></section><section class="panel"><h2>Règles de fonctionnement</h2><div class="panel-body help-text"><p><strong>Stock :</strong> physique − réservé = disponible. Une commande non livrée réserve les produits.</p><p><strong>Réceptions :</strong> enregistrent le stock. Le paiement fournisseur se saisit séparément dans les dépenses.</p><p><strong>Annulation :</strong> retour total d’articles revendables et remboursement des sommes reçues. Pour les articles défectueux, enregistrez ensuite une sortie motivée.</p><p><strong>Connexion :</strong> aucune vente hors ligne. Actualisation automatique toutes les 30 secondes hors formulaire.</p></div></section></div>`;
+  },
+  account() {
+    return `<section class="panel" style="max-width:540px"><div class="panel-body form"><h2>${esc(db.me.name)}</h2><p class="muted">${esc(session.user.email)} · ${esc(roles[db.me.role])}</p><form id="password-form" class="form">${field("Mot de passe actuel", "current", "", "password", 'required autocomplete="current-password"')}${field("Nouveau mot de passe", "password", "", "password", 'required minlength="10" autocomplete="new-password"')}${field("Confirmer le nouveau mot de passe", "confirm", "", "password", 'required minlength="10" autocomplete="new-password"')}<div class="modal-error" role="alert"></div><button class="btn primary" type="submit">Changer le mot de passe</button></form>${action("logout", "Se déconnecter", "logout", "", "danger")}<p class="form-hint">ATOM Store 1.1 · Les dates suivent le fuseau horaire de Madagascar.</p></div></section>`;
+  },
+};
+function productResults() {
+  const q = query.toLowerCase().trim();
+  const list = db.products.filter(
+    (p) =>
+      (filter === "archived" ? !p.active : p.active) &&
+      `${p.name} ${p.sku} ${p.category} ${p.serial} ${p.location}`
+        .toLowerCase()
+        .includes(q) &&
+      (filter !== "low" || p.qty - p.reserved <= p.minimum) &&
+      (filter !== "out" || p.qty - p.reserved === 0),
+  );
+  return `<div class="counter">${list.length} produit(s)</div><div class="product-grid">${list.length ? list.map((p) => `<button class="product" data-action="product-detail" data-id="${esc(p.id)}"><div class="product-top">${safeImage(p.photo) ? `<img src="${safeImage(p.photo)}" alt="" loading="lazy">` : ic("box")}${badge(p.active ? (p.qty - p.reserved <= 0 ? "Rupture" : p.qty - p.reserved <= p.minimum ? "Stock faible" : "Disponible") : "Archivé", p.qty - p.reserved <= p.minimum ? "warn" : "")}</div><div class="product-info"><div class="category">${esc(p.category || "Produit")}</div><h3>${esc(p.name)}</h3><small>${esc(p.sku || p.location || "Sans référence")}</small><div class="product-meta"><b>${money(p.sell)}</b><span>${number(p.qty - p.reserved)} dispo.<br>${number(p.reserved)} réservé(s)</span></div></div></button>`).join("") : empty("Aucun produit ne correspond à votre recherche.")}</div>`;
+}
+function pager(type, total, offset) {
+  return `<div class="pager">${action("paginate", "Précédent", "", `data-type="${type}" data-offset="${Math.max(0, offset - 100)}" ${offset === 0 ? "disabled" : ""}`)}<span>${Math.min(offset + 1, total)}–${Math.min(offset + 100, total)} / ${total}</span>${action("paginate", "Suivant", "", `data-type="${type}" data-offset="${offset + 100}" ${offset + 100 >= total ? "disabled" : ""}`)}</div>`;
+}
+function orderResults() {
+  const list = db.orders.filter((o) =>
+    `${no(o)} ${o.client} ${o.phone}`
+      .toLowerCase()
+      .includes(query.toLowerCase()),
+  );
+  return (
+    (list.length
+      ? list
+          .map(
+            (o) =>
+              `<article class="order-card"><div class="card-heading"><div><strong>${esc(no(o))} · ${esc(o.client)}</strong><small>${date(o.created_at)}</small></div><span class="amount">${money(o.total)}</span></div><div class="card-tags">${badge(o.fulfillment === "cancelled" ? "Annulée" : o.fulfillment === "delivered" ? "Livrée" : "Réservée", o.fulfillment === "cancelled" ? "bad" : o.fulfillment === "reserved" ? "warn" : "")}${o.fulfillment !== "cancelled" ? badge(o.paid >= o.total ? "Payée" : o.paid > 0 ? "Acompte reçu" : "À encaisser", o.paid < o.total ? "warn" : "") : ""}${o.legacy ? badge("Historique", "neutral") : ""}</div><div class="card-footer"><span class="muted">${o.fulfillment !== "cancelled" ? "Reste : " + money(Math.max(0, o.total - o.paid)) : "Commande clôturée"}</span>${action("order-detail", "Ouvrir", "arrow", `data-id="${esc(o.id)}"`)}</div></article>`,
+          )
+          .join("")
+      : empty("Aucune commande sur cette page.", "orders")) +
+    pager("orders", db.order_count, orderOffset)
+  );
+}
+function movementResults() {
+  const q = query.toLowerCase();
+  const list = db.movements.filter((m) =>
+    `${m.product_name} ${m.reason} ${m.reference} ${m.actor_name}`
+      .toLowerCase()
+      .includes(q),
+  );
+  return (
+    (list.length
+      ? list
+          .map(
+            (m) =>
+              `<article class="movement-card"><div class="card-heading"><div><strong>${esc(m.product_name)}</strong><small>${date(m.created_at)} · ${esc(m.actor_name)}</small></div>${badge((m.delta > 0 ? "+" : "") + m.delta, m.delta < 0 ? "bad" : m.delta === 0 ? "neutral" : "")}</div><div class="card-tags">${badge(kinds[m.kind] || m.kind, "neutral")}<span class="muted">${m.stock_before} → ${m.stock_after}</span></div><p class="muted">${esc(m.reason)}</p>${m.reference || m.supplier ? `<p class="form-hint" style="margin-top:6px">${esc(m.supplier)} ${esc(m.reference)}</p>` : ""}</article>`,
+          )
+          .join("")
+      : empty("Aucun mouvement sur cette page.", "history")) +
+    pager("movements", db.movement_count, movementOffset)
+  );
+}
+function contactResults(list) {
+  return `<section class="panel">${list.length ? list.map((c) => `<div class="list-row"><div class="row-start"><span class="mini-icon">${ic("users")}</span><div><strong>${esc(c.name)}</strong><small>${esc(c.phone || "Sans téléphone")} ${c.address ? "· " + esc(c.address) : ""}</small></div></div>${badge(c.kind === "client" ? "Client" : "Fournisseur", "neutral")}</div>`).join("") : empty("Ajoutez votre premier contact.", "users")}</section>`;
+}
+function productDetail(id) {
+  const p = getP(id);
+  if (!p) return;
+  openModal(
+    p.name,
+    `<div class="muted">${esc(p.category)} ${p.sku ? "· " + esc(p.sku) : ""}</div><div class="detail-facts"><div><small>Physique</small><strong>${p.qty}</strong></div><div><small>Réservé</small><strong>${p.reserved}</strong></div><div><small>Disponible</small><strong>${p.qty - p.reserved}</strong></div></div><div class="list-row" style="padding-left:0;padding-right:0"><span class="muted">Prix de vente</span><strong>${money(p.sell)}</strong></div>${admin() ? `<div class="list-row" style="padding-left:0;padding-right:0"><span class="muted">Coût moyen</span><strong>${money(p.buy)}</strong></div>` : ""}<p class="help-text" style="margin:14px 0">Emplacement : ${esc(p.location || "Non défini")}<br>N° série : ${esc(p.serial || "Non défini")}<br>Alerte à ${p.minimum} unité(s).</p>${stocker() && p.active ? `<div class="detail-actions">${action("stock", "Entrée", "down", `data-id="${esc(id)}" data-kind="receipt"`, "primary")}${action("stock", "Sortie", "up", `data-id="${esc(id)}" data-kind="out"`)}${action("stock", "Compter", "count", `data-id="${esc(id)}" data-kind="inventory"`)}</div>` : ""}${admin() ? `<div class="detail-actions">${action("edit-product", "Modifier", "settings", `data-id="${esc(id)}"`)}${action("archive", p.active ? "Archiver" : "Réactiver", "", `data-id="${esc(id)}"`)}</div>` : ""}`,
+  );
+}
+function productForm(id) {
+  const p = getP(id) || {
+    name: "",
+    sku: "",
+    category: "",
+    location: "",
+    serial: "",
+    buy: 0,
+    sell: 0,
+    minimum: 2,
+    photo: "",
+  };
+  openModal(
+    id ? "Modifier le produit" : "Nouveau produit",
+    form(
+      "product-form",
+      `<input type="hidden" name="id" value="${esc(id || "")}"><input type="hidden" name="version" value="${p.version || 1}"><input type="hidden" name="photo" value="${esc(p.photo)}">${field("Nom du produit", "name", p.name, "text", 'required maxlength="200"')}<div class="form-row">${field("Référence / code-barres", "sku", p.sku, "text", 'maxlength="100"')}${field("Catégorie", "category", p.category, "text", 'list="categories" maxlength="100"')}</div><datalist id="categories">${[...new Set(db.products.map((x) => x.category).filter(Boolean))].map((c) => `<option value="${esc(c)}"></option>`).join("")}</datalist><div class="form-row">${field("Coût d’achat / moyen (Ar)", "buy", p.buy, "number", 'min="0" max="999999999" step="0.01" required')}${field("Prix de vente (Ar)", "sell", p.sell, "number", 'min="0" max="999999999" step="0.01" required')}</div><div class="form-row">${field("Emplacement", "location", p.location)}${field("Seuil d’alerte", "minimum", p.minimum, "number", 'min="0" max="100000000" step="1" required')}</div>${field("N° série (facultatif)", "serial", p.serial)}<label>Photo<input name="image" type="file" accept="image/jpeg,image/png,image/webp"></label>${p.photo ? '<label class="check"><input type="checkbox" name="remove_photo">Retirer la photo actuelle</label>' : ""}<p class="form-hint">${id ? "Le coût moyen peut être corrigé ici par un administrateur. Les réceptions recalculent automatiquement ce coût." : "Le stock démarre à zéro. Utilisez ensuite « Entrée » pour enregistrer une réception."}</p>`,
+    ),
+  );
+}
+function stockForm(id, kind = "receipt") {
+  const p = getP(id);
+  const select = !p;
+  openModal(
+    kind === "receipt"
+      ? "Recevoir du stock"
+      : kind === "out"
+        ? "Sortir du stock"
+        : "Compter le stock",
+    form(
+      "stock-form",
+      `${
+        select
+          ? `<label>Produit<select name="id" id="stock-product" required><option value="">Choisir un produit…</option>${activeProducts()
+              .map(
+                (x) =>
+                  `<option value="${esc(x.id)}">${esc(x.name)} (${x.qty - x.reserved} dispo.)</option>`,
+              )
+              .join("")}</select></label>`
+          : `<input type="hidden" name="id" value="${esc(id)}"><div class="notice">${esc(p.name)} · Physique : ${p.qty} · Réservé : ${p.reserved}</div>`
+      }<input type="hidden" name="kind" value="${kind}"><input type="hidden" name="version" value="${p?.version || ""}">${field(kind === "inventory" ? "Quantité réellement comptée" : "Quantité", "qty", kind === "inventory" ? (p?.qty ?? 0) : 1, "number", `min="${kind === "inventory" ? 0 : 1}" max="100000000" step="1" required`)}${
+        kind === "receipt"
+          ? `${field("Fournisseur", "supplier", "", "text", 'list="suppliers" maxlength="200"')}<datalist id="suppliers">${db.contacts
+              .filter((c) => c.kind === "fournisseur")
+              .map((c) => `<option value="${esc(c.name)}"></option>`)
+              .join(
+                "",
+              )}</datalist>${admin() ? field("Coût unitaire reçu (Ar)", "unit_cost", p?.buy ?? "", "number", 'min="0" max="999999999" step="0.01" placeholder="Coût actuel si vide"') : ""}${field("Bon / référence fournisseur", "reference")}`
+          : field("Référence du document (facultatif)", "reference")
+      }${field("Motif obligatoire", "reason", kind === "receipt" ? "Réception fournisseur" : kind === "inventory" ? "Inventaire physique" : "", "text", 'required minlength="3" maxlength="300"')}<p class="form-hint">${kind === "receipt" ? "Vous pouvez saisir un nouveau fournisseur directement. Cette entrée ne crée pas une dépense automatique." : kind === "inventory" ? "Le comptage inclut les produits réservés encore présents physiquement. Un stock modifié depuis l’ouverture du formulaire bloque la validation." : "Les produits réservés à une commande ne peuvent pas être sortis ici."}</p>`,
+      "Valider le mouvement",
+    ),
+  );
+}
+function saleForm() {
+  cart = [];
+  openModal(
+    "Nouvelle vente",
+    form(
+      "sale-form",
+      `<div class="form-row">${field("Client", "client", "", "text", 'list="clients" placeholder="Client comptoir"')}${field("Téléphone", "phone", "", "tel")}</div><datalist id="clients">${db.contacts
+        .filter((c) => c.kind === "client")
+        .map((c) => `<option value="${esc(c.name)}"></option>`)
+        .join(
+          "",
+        )}</datalist>${field("Adresse / livraison", "address")}<label>Rechercher un produit<input id="sale-search" type="search" placeholder="Nom ou référence…"></label><label>Produit<select id="sale-product"><option value="">Choisir…</option>${saleOptions()}</select></label>${action("cart-add", "Ajouter au panier", "plus", "", "soft")}<div id="cart"></div><div class="form-row">${field("Frais de livraison (Ar)", "delivery", 0, "number", 'min="0" max="999999999" step="0.01"')}${admin() ? field("Remise", "discount", 0, "number", 'min="0" max="999999999" step="0.01"') : '<input type="hidden" name="discount" value="0">'}</div>${admin() ? `<label>Type de remise<select name="discount_type"><option value="fixed">Montant en Ar</option><option value="percent">Pourcentage (%)</option></select></label>` : '<input type="hidden" name="discount_type" value="fixed">'}<div id="sale-totals" class="totals"></div><label class="check"><input name="delivered" type="checkbox" checked>Produits remis au client / livraison effectuée</label><p class="form-hint">Décochez pour réserver le stock sans sortie physique.</p>${field("Paiement reçu maintenant (Ar)", "paid", 0, "number", 'min="0" max="999999999" step="0.01" required')}${action("pay-full", "Régler le total", "check", "", "soft")}<div class="form-row"><label>Mode de paiement<select name="mode">${options(PAY, "Espèces")}</select></label>${field("Référence transaction", "reference")}</div>${field("Note (facultatif)", "note", "", "text", 'maxlength="500"')}`,
+      "Enregistrer la vente",
+    ),
+  );
+  drawCart();
+}
+function saleOptions(q = "") {
+  return activeProducts()
+    .filter(
+      (p) =>
+        p.qty - p.reserved > 0 &&
+        `${p.name} ${p.sku} ${p.serial}`
+          .toLowerCase()
+          .includes(q.toLowerCase()),
+    )
+    .map(
+      (p) =>
+        `<option value="${esc(p.id)}">${esc(p.name)} · ${money(p.sell)} · ${p.qty - p.reserved} dispo.</option>`,
+    )
+    .join("");
+}
+function saleTotal() {
+  const f = $("#sale-form");
+  if (!f) return 0;
+  const subtotal = cart.reduce((s, i) => s + getP(i.id).sell * i.qty, 0);
+  let discount = Number(f.elements.discount.value) || 0;
+  if (f.elements.discount_type.value === "percent")
+    discount = Math.round(subtotal * discount) / 100;
+  const delivery = Number(f.elements.delivery.value) || 0;
+  const total = Math.round((subtotal - discount + delivery) * 100) / 100;
+  $("#sale-totals").innerHTML =
+    `<div><span>Sous-total</span><b>${money(subtotal)}</b></div><div><span>Remise</span><b>− ${money(discount)}</b></div><div><span>Livraison</span><b>${money(delivery)}</b></div><div class="grand"><span>Total</span><span>${money(total)}</span></div>`;
+  return total;
+}
+function drawCart() {
+  const el = $("#cart");
+  if (!el) return;
+  el.innerHTML = cart.length
+    ? cart
+        .map(
+          (i) =>
+            `<div class="cart-line"><div><strong>${esc(getP(i.id).name)}</strong><small>${money(getP(i.id).sell)} / unité</small></div><input class="qty" type="number" min="1" max="${getP(i.id).qty - getP(i.id).reserved}" step="1" value="${i.qty}" data-cart-id="${esc(i.id)}" aria-label="Quantité ${esc(getP(i.id).name)}">${action("cart-remove", "", "close", `data-id="${esc(i.id)}" aria-label="Retirer"`)}</div>`,
+        )
+        .join("")
+    : empty("Le panier est vide.");
+  saleTotal();
+}
+function orderDetail(id) {
+  const o = getO(id);
+  if (!o) return;
+  openModal(
+    "Commande " + no(o),
+    `<div class="form"><div class="totals"><div><span>Client</span><strong>${esc(o.client)}</strong></div><div><span>Total</span><strong>${money(o.total)}</strong></div><div><span>Reçu net</span><strong>${money(o.paid)}</strong></div><div class="grand"><span>Reste à payer</span><span>${money(Math.max(0, o.total - o.paid))}</span></div></div><div class="card-tags">${badge(o.fulfillment === "reserved" ? "Réservée" : o.fulfillment === "delivered" ? "Livrée" : "Annulée")}</div>${o.items.map((i) => `<div class="list-row" style="padding:10px 0"><div><strong>${esc(i.name)}</strong><small>${i.qty} × ${money(i.price)}</small></div><strong>${money(i.qty * i.price)}</strong></div>`).join("")}${o.note ? `<p class="help-text invoice-note">${esc(o.note)}</p>` : ""}<div class="modal-error" role="alert"></div>${o.fulfillment !== "cancelled" && o.paid < o.total ? action("payment", "Recevoir un paiement", "wallet", `data-id="${esc(id)}"`, "primary") : ""}${o.fulfillment === "reserved" ? action("deliver", "Confirmer la livraison", "check", `data-id="${esc(id)}"`) : ""}${action("invoice", "Facture / impression", "print", `data-id="${esc(id)}"`)}${admin() && o.fulfillment !== "cancelled" ? action("cancel-order", "Annuler / retour total", "", `data-id="${esc(id)}"`, "danger") : ""}</div>`,
+  );
+}
+function paymentForm(id) {
+  const o = getO(id);
+  openModal(
+    "Paiement " + no(o),
+    form(
+      "payment-form",
+      `<input type="hidden" name="id" value="${esc(id)}"><div class="notice">Reste à payer : ${money(o.total - o.paid)}</div>${field("Montant reçu (Ar)", "amount", o.total - o.paid, "number", `required min="0.01" step="0.01" max="${o.total - o.paid}"`)}<label>Mode<select name="mode">${options(PAY, "Espèces")}</select></label>${field("Référence transaction", "reference")}`,
+      "Confirmer l’encaissement",
+    ),
+  );
+}
+function cancelForm(id) {
+  const o = getO(id);
+  openModal(
+    "Annuler " + no(o),
+    form(
+      "cancel-form",
+      `<input type="hidden" name="id" value="${esc(id)}"><div class="notice error">${o.fulfillment === "delivered" ? "Tous les articles doivent être récupérés et revendables. Ils seront remis en stock." : "La réservation sera libérée."}<br>Remboursement à effectuer : <strong>${money(o.paid)}</strong>. Les articles défectueux nécessitent ensuite une sortie motivée.</div>${field("Motif", "reason", "", "text", 'required minlength="3" maxlength="300"')}<label>Mode de remboursement<select name="mode">${options(PAY, "Espèces")}</select></label><label class="check"><input name="confirmed" type="checkbox" required>Je confirme le retour physique si livré, et le remboursement réel des sommes encaissées.</label>`,
+      "Confirmer l’annulation",
+    ),
+  );
+}
+function invoiceHtml(o) {
+  const s = o.company?.shop ? o.company : db.settings;
+  return `<article class="invoice"><div class="invoice-head"><div><h2>${esc(s.shop)}</h2><p>${esc(s.address)}<br>${esc(s.phone)}</p></div><div><strong>FACTURE ${esc(no(o))}</strong><p>${date(o.created_at)}<br>${esc(o.fulfillment === "cancelled" ? "ANNULÉE" : o.paid >= o.total ? "PAYÉE" : "PAIEMENT PARTIEL / EN ATTENTE")}<br>${esc(o.fulfillment === "delivered" ? "Livrée" : o.fulfillment === "reserved" ? "Non livrée · stock réservé" : "Commande annulée")}</p></div></div><div class="invoice-client"><strong>${esc(o.client)}</strong><p>${esc(o.phone)}${o.address ? "<br>" + esc(o.address) : ""}</p></div><table><thead><tr><th>Article</th><th class="right">Qté</th><th class="right">P.U.</th><th class="right">Total</th></tr></thead><tbody>${o.items.map((i) => `<tr><td>${esc(i.name)}${i.serial ? "<br>S/N " + esc(i.serial) : ""}</td><td class="right">${i.qty}</td><td class="right">${money(i.price)}</td><td class="right">${money(i.qty * i.price)}</td></tr>`).join("")}</tbody></table><div class="invoice-total"><div><span>Sous-total</span><span>${money(o.subtotal)}</span></div><div><span>Remise</span><span>− ${money(o.discount)}</span></div><div><span>Livraison</span><span>${money(o.delivery)}</span></div><div class="grand"><span>Total</span><span>${money(o.total)}</span></div><div><span>Reçu net</span><span>${money(o.paid)}</span></div><div><strong>Reste à payer</strong><strong>${o.fulfillment === "cancelled" ? money(0) : money(Math.max(0, o.total - o.paid))}</strong></div></div><p class="invoice-note">${esc(o.note)}</p><p style="text-align:center;margin-top:25px">Merci pour votre confiance.<br>${esc(s.shop)}</p></article>`;
+}
+function showInvoice(id) {
+  const o = getO(id);
+  openModal(
+    "Facture " + no(o),
+    invoiceHtml(o) +
+      `<div class="print-options">${action("print", "A4", "print", `data-id="${esc(id)}" data-format="a4"`, "primary")}${action("print", "Ticket 80 mm", "print", `data-id="${esc(id)}" data-format="ticket"`)}</div>`,
+  );
+}
+function financeResults() {
+  const d = reportData;
+  const within = (x) => {
+    const day = dayOf(x);
+    return day >= reportFrom && day <= reportTo;
+  };
+  const orders = d.orders.filter(
+    (o) => o.delivered_at && within(o.delivered_at),
+  );
+  const returns = d.orders.filter(
+    (o) =>
+      o.delivered_at &&
+      o.fulfillment === "cancelled" &&
+      o.cancelled_at &&
+      within(o.cancelled_at),
+  );
+  const payments = d.payments.filter((p) => within(p.created_at));
+  const expenses = d.expenses.filter((e) => within(e.created_at));
+  const reversals = d.expenses.filter(
+    (e) => e.voided && e.voided_at && within(e.voided_at),
+  );
+  const sales =
+    orders.reduce((s, o) => s + Number(o.subtotal) - Number(o.discount), 0) -
+    returns.reduce((s, o) => s + Number(o.subtotal) - Number(o.discount), 0);
+  const costOf = (o) => o.items.reduce((v, i) => v + Number(i.buy) * i.qty, 0);
+  const cost =
+    orders.reduce((s, o) => s + costOf(o), 0) -
+    returns.reduce((s, o) => s + costOf(o), 0);
+  const receipts = payments.reduce((s, p) => s + Number(p.amount), 0);
+  const spent =
+    expenses.reduce((s, e) => s + Number(e.amount), 0) -
+    reversals.reduce((s, e) => s + Number(e.amount), 0);
+  const balances = PAY.map((mode) => ({
+    mode,
+    in: payments
+      .filter((p) => p.mode === mode)
+      .reduce((s, p) => s + Number(p.amount), 0),
+    out:
+      expenses
+        .filter((e) => e.mode === mode)
+        .reduce((s, e) => s + Number(e.amount), 0) -
+      reversals
+        .filter((e) => e.mode === mode)
+        .reduce((s, e) => s + Number(e.amount), 0),
+  }));
+  return `<div class="kpis">${kpi("Ventes nettes livrées", money(sales), "Remises et retours déduits", true)}${kpi("Marge brute", money(sales - cost), "Ventes − coût des produits")}${kpi("Encaissements nets", money(receipts), "Inclut acomptes et frais livraison")}${kpi("Décaissements nets", money(spent), "Dépenses − corrections")}</div><div class="notice" style="margin-top:18px">La marge brute n’est pas le bénéfice net. Les soldes sont des flux de la période, sans solde d’ouverture. Les retours sont déduits à la date d’annulation et les corrections de dépenses à leur date de correction.</div><section class="panel"><div class="panel-title"><h2>Flux par moyen de paiement</h2></div><div class="table-wrap"><table><thead><tr><th>Moyen</th><th class="right">Entrées nettes</th><th class="right">Dépenses</th><th class="right">Flux net</th></tr></thead><tbody>${balances.map((b) => `<tr><td>${esc(b.mode)}</td><td class="right">${money(b.in)}</td><td class="right">${money(b.out)}</td><td class="right">${money(b.in - b.out)}</td></tr>`).join("")}</tbody></table></div></section><div class="section-head"><h2>Dépenses de la période</h2></div><section class="panel">${expenses.length ? expenses.map((e) => `<div class="list-row"><div><strong>${esc(e.label)}</strong><small>${date(e.created_at)} · ${esc(e.mode)}</small></div><div class="right"><strong>${money(e.amount)}</strong><br>${e.voided ? badge("Corrigée", "neutral") : `<button class="link-button" data-action="void-expense" data-id="${esc(e.id)}">Annuler</button>`}</div></div>`).join("") : empty("Aucune dépense sur cette période.", "wallet")}</section>`;
+}
+function expenseForm() {
+  openModal(
+    "Nouvelle dépense",
+    form(
+      "expense-form",
+      `${field("Libellé", "label", "", "text", 'required maxlength="300"')}<div class="form-row">${field("Montant (Ar)", "amount", "", "number", 'required min="0.01" max="999999999" step="0.01"')}<label>Catégorie<select name="category">${options(["Achat de marchandises", "Transport", "Loyer", "Électricité et internet", "Salaire", "Autre"], "Autre")}</select></label></div><label>Mode de paiement<select name="mode">${options(PAY, "Espèces")}</select></label><p class="form-hint">Enregistrez un paiement réel. L’achat de marchandises ne crée pas une entrée de stock : saisissez aussi la réception.</p>`,
+    ),
+  );
+}
+function contactForm() {
+  openModal(
+    "Nouveau contact",
+    form(
+      "contact-form",
+      `<label>Type<select name="kind"><option value="client">Client</option>${stocker() ? '<option value="fournisseur">Fournisseur</option>' : ""}</select></label>${field("Nom", "name", "", "text", 'required maxlength="200"')}${field("Téléphone", "phone", "", "tel")}${field("Adresse", "address")}`,
+    ),
+  );
+}
+function profileForm(id) {
+  const u = db.profiles.find((x) => x.id === id) || {
+    id: "",
+    name: "",
+    role: "gestionnaire",
+    active: true,
+  };
+  openModal(
+    id ? "Modifier les autorisations" : "Autoriser un utilisateur",
+    form(
+      "profile-form",
+      `${field("UID du compte Supabase", "id", u.id, "text", `required ${id ? "readonly" : ""} pattern="[0-9a-fA-F-]{36}"`)}${field("Nom affiché", "name", u.name, "text", 'required maxlength="100"')}<label>Rôle<select name="role">${Object.entries(
+        roles,
+      )
+        .map(
+          ([v, l]) =>
+            `<option value="${v}" ${u.role === v ? "selected" : ""}>${l}</option>`,
+        )
+        .join(
+          "",
+        )}</select></label><label class="check"><input type="checkbox" name="active" ${u.active ? "checked" : ""}>Compte autorisé</label><p class="form-hint">Administrateur : finances et configuration. Gestionnaire : entrées, sorties, inventaires et ventes. Vendeur : catalogue, ventes et paiements. Prix d’achat et marges réservés à l’administrateur.</p>`,
+    ),
+  );
+}
+function download(name, content, type) {
+  const a = document.createElement("a"),
+    u = URL.createObjectURL(new Blob([content], { type }));
+  a.href = u;
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(u), 2000);
+}
+function csv(name, rows) {
+  const text = rows
+    .map((row) =>
+      row
+        .map((value) => {
+          let cell = String(value ?? "");
+          if (typeof value === "string" && /^\s*[=+@-]/.test(cell))
+            cell = "'" + cell;
+          return '"' + cell.replace(/"/g, '""') + '"';
+        })
+        .join(";"),
+    )
+    .join("\r\n");
+  download(name, "\uFEFF" + text, "text/csv;charset=utf-8");
+}
+async function reportLoad() {
+  if (!admin()) return;
+  const from = $("#report-from")?.value || reportFrom,
+    to = $("#report-to")?.value || reportTo;
+  if (!from || !to || from > to)
+    throw new Error("Choisissez une période valide.");
+  reportFrom = from;
+  reportTo = to;
+  reportData = await fetchState(true);
+  if (page === "finance" && $("#finance-results"))
+    $("#finance-results").innerHTML = financeResults();
+}
+async function resizePhoto(file) {
+  if (file.size > 8 * 1024 * 1024)
+    throw new Error("Photo trop volumineuse (8 Mo maximum).");
+  if (!["image/jpeg", "image/png", "image/webp"].includes(file.type))
+    throw new Error("Choisissez une photo JPEG, PNG ou WebP.");
+  const bitmap = await createImageBitmap(file);
+  const scale = Math.min(1, 480 / Math.max(bitmap.width, bitmap.height));
+  const c = document.createElement("canvas");
+  c.width = Math.max(1, Math.round(bitmap.width * scale));
+  c.height = Math.max(1, Math.round(bitmap.height * scale));
+  c.getContext("2d").drawImage(bitmap, 0, 0, c.width, c.height);
+  bitmap.close();
+  return c.toDataURL("image/jpeg", 0.72);
+}
+const clickActions = {
+  'activate-owner'(){openModal('Activer mon accès administrateur',form('owner-activation',`${field('E-mail administrateur','email','contact.velorasolution@gmail.com','email','required readonly autocomplete="username"')}${field('Choisissez votre mot de passe','password','','password','required minlength="10" autocomplete="new-password"')}${field('Confirmez le mot de passe','confirm','','password','required minlength="10" autocomplete="new-password"')}<p class="form-hint">Vous recevrez un e-mail de confirmation Supabase. Confirmez votre adresse, puis revenez sur ATOM Store pour vous connecter. Seule l’adresse administrateur réservée peut activer ce premier accès.</p>`,'Créer mon accès'));},
+  "dashboard-category"(b) {
+    dashboardCategory = b.dataset.category;
+    $("#view").innerHTML = views.dashboard();
+  },
+  alerts() {
+    const low = activeProducts().filter((p) => p.qty - p.reserved <= p.minimum);
+    openModal(
+      "Alertes de stock",
+      `<div class="alert-list">${low.length ? low.map((p) => `<div class="list-row"><div><strong>${esc(p.name)}</strong><small>Seuil : ${p.minimum} · Disponible : ${p.qty - p.reserved}</small></div>${action("product-detail", "Voir", "arrow", `data-id="${esc(p.id)}"`)}</div>`).join("") : empty("Aucune alerte de stock.")}</div>`,
+    );
+  },
+  help() {
+    openModal(
+      "Aide & raccourcis",
+      `<div class="help-text"><p><strong>Recevoir :</strong> Accueil → Recevoir du stock.</p><p><strong>Vendre :</strong> bouton Vendre de la barre inférieure ou Nouvelle vente.</p><p><strong>Compter :</strong> Accueil → Compter le stock.</p><p><strong>Alertes :</strong> cloche en haut de l’écran.</p><p>Les graphiques utilisent les données de la boutique, sans chiffres de démonstration. Le graphique mensuel utilise la date de création et le statut actuel des commandes; le rapport financier utilise les dates de livraison et de paiement.</p></div>`,
+    );
+  },
+  close: () => closeModal(),
+  async nav(b) {
+    const next = b.dataset.page;
+    if (!navigation.some((n) => n[0] === next && navAllowed(n))) return;
+    page = next;
+    query = "";
+    filter = "all";
+    if (next === "orders") orderOffset = 0;
+    if (next === "movements") movementOffset = 0;
+    render();
+    window.scrollTo(0, 0);
+    await refresh();
+  },
+  refresh: () => refresh(),
+  async logout() {
+    if (
+      pending &&
+      !confirm(
+        "Une opération attend confirmation. Reprenez-la avant de partir si possible. Se déconnecter quand même ?",
+      )
+    )
+      return;
+    const { error } = await client.auth.signOut();
+    if (error) throw error;
+    session = null;
+    db = null;
+    pending = null;
+    modal.close();
+    loginView();
+  },
+  more() {
+    openModal(
+      "Votre espace",
+      `<div class="more-menu">${navigation
+        .filter(navAllowed)
+        .filter((n) => !["dashboard", "products", "orders"].includes(n[0]))
+        .map((n) => action("more-nav", n[1], n[2], `data-page="${n[0]}"`))
+        .join("")}${action("help", "Aide & raccourcis", "count")}</div>`,
+    );
+  },
+  async "more-nav"(b) {
+    modal.close();
+    await clickActions.nav(b);
+  },
+  "new-product": () => productForm(),
+  "edit-product": (b) => productForm(b.dataset.id),
+  "product-detail": (b) => productDetail(b.dataset.id),
+  "stock-start": (b) => stockForm(null, b.dataset.kind),
+  stock: (b) => stockForm(b.dataset.id, b.dataset.kind),
+  archive(b) {
+    const p = getP(b.dataset.id);
+    openModal(
+      p.active ? "Archiver le produit" : "Réactiver le produit",
+      form(
+        "archive-form",
+        `<input type="hidden" name="id" value="${esc(p.id)}"><p class="help-text">${esc(p.name)}<br>L’historique sera conservé. Le stock doit être nul pour modifier l’archivage.</p>`,
+        "Confirmer",
+      ),
+    );
+  },
+  "new-sale": () => saleForm(),
+  "cart-add"() {
+    const id = $("#sale-product").value,
+      p = getP(id);
+    if (!p) return;
+    const line = cart.find((i) => i.id === id);
+    if ((line?.qty || 0) + 1 > p.qty - p.reserved)
+      throw new Error("Stock disponible insuffisant.");
+    if (line) line.qty++;
+    else cart.push({ id, qty: 1, expected_price: p.sell });
+    drawCart();
+  },
+  "cart-remove"(b) {
+    cart = cart.filter((i) => i.id !== b.dataset.id);
+    drawCart();
+  },
+  "pay-full"() {
+    const total = saleTotal();
+    $("#sale-form").elements.paid.value = Math.max(0, total);
+  },
+  "order-detail": (b) => orderDetail(b.dataset.id),
+  payment: (b) => paymentForm(b.dataset.id),
+  deliver(b) {
+    const o = getO(b.dataset.id);
+    openModal(
+      "Confirmer la livraison",
+      form(
+        "deliver-form",
+        `<input type="hidden" name="id" value="${esc(o.id)}"><p class="help-text">Confirmez que les produits de ${esc(no(o))} ont été remis au client. Les unités réservées sortiront du stock physique.</p>`,
+        "Produits livrés",
+      ),
+    );
+  },
+  "cancel-order": (b) => cancelForm(b.dataset.id),
+  invoice: (b) => showInvoice(b.dataset.id),
+  print(b) {
+    const o = getO(b.dataset.id);
+    $("#print-root").innerHTML = invoiceHtml(o);
+    document.body.classList.toggle("ticket", b.dataset.format === "ticket");
+    let style = $("#print-size");
+    if (!style) {
+      style = document.createElement("style");
+      style.id = "print-size";
+      document.head.append(style);
+    }
+    style.textContent =
+      b.dataset.format === "ticket"
+        ? "@media print{@page{size:80mm 250mm;margin:4mm}}"
+        : "@media print{@page{size:A4;margin:14mm}}";
+    window.print();
+  },
+  async paginate(b) {
+    if (b.disabled) return;
+    query = "";
+    if (b.dataset.type === "orders") orderOffset = Number(b.dataset.offset);
+    else movementOffset = Number(b.dataset.offset);
+    await refresh();
+    window.scrollTo(0, 0);
+  },
+  "new-contact": () => contactForm(),
+  expense: () => expenseForm(),
+  "void-expense"(b) {
+    openModal(
+      "Annuler une dépense",
+      form(
+        "void-expense-form",
+        `<input type="hidden" name="id" value="${esc(b.dataset.id)}">${field("Motif de correction", "reason", "", "text", 'required minlength="3" maxlength="300"')}<p class="form-hint">La dépense reste dans l’archive avec son motif d’annulation.</p>`,
+        "Confirmer",
+      ),
+    );
+  },
+  "new-profile": () => profileForm(),
+  "edit-profile": (b) => profileForm(b.dataset.id),
+  "report-load": () => reportLoad(),
+  "export-products"() {
+    csv("atom-stock-" + today() + ".csv", [
+      [
+        ...[
+          "Référence",
+          "Produit",
+          "Catégorie",
+          "Emplacement",
+          "Série",
+          "Physique",
+          "Réservé",
+          "Disponible",
+          "Seuil",
+          "Prix vente",
+        ],
+        ...(admin() ? ["Coût moyen"] : []),
+      ],
+      ...db.products.map((p) => [
+        p.sku,
+        p.name,
+        p.category,
+        p.location,
+        p.serial,
+        p.qty,
+        p.reserved,
+        p.qty - p.reserved,
+        p.minimum,
+        p.sell,
+        ...(admin() ? [p.buy] : []),
+      ]),
+    ]);
+  },
+  async "export-finance"() {
+    if (!reportData) await reportLoad();
+    csv("atom-flux-" + reportFrom + "-" + reportTo + ".csv", [
+      ["Type", "Date", "Référence", "Moyen", "Montant"],
+      ...reportData.payments
+        .filter(
+          (p) =>
+            dayOf(p.created_at) >= reportFrom &&
+            dayOf(p.created_at) <= reportTo,
+        )
+        .map((p) => [
+          "Paiement",
+          date(p.created_at),
+          p.order_id,
+          p.mode,
+          p.amount,
+        ]),
+      ...reportData.expenses
+        .filter(
+          (e) =>
+            dayOf(e.created_at) >= reportFrom &&
+            dayOf(e.created_at) <= reportTo,
+        )
+        .map((e) => [
+          "Dépense",
+          date(e.created_at),
+          e.label,
+          e.mode,
+          -Number(e.amount),
+        ]),
+      ...reportData.expenses
+        .filter(
+          (e) =>
+            e.voided &&
+            e.voided_at &&
+            dayOf(e.voided_at) >= reportFrom &&
+            dayOf(e.voided_at) <= reportTo,
+        )
+        .map((e) => [
+          "Correction dépense",
+          date(e.voided_at),
+          e.label,
+          e.mode,
+          Number(e.amount),
+        ]),
+    ]);
+  },
+  async backup() {
+    const d = await fetchState(true);
+    download(
+      "atom-stock-v1-" + today() + ".json",
+      JSON.stringify(d, null, 2),
+      "application/json",
+    );
+    notify("Export complet téléchargé.");
+  },
+  import() {
+    openModal(
+      "Importer la sauvegarde historique",
+      form(
+        "import-form",
+        `<div class="notice">Import initial uniquement, dans une base métier vide. Les anciens comptes et mots de passe ne sont pas importés. Les quantités actuelles sont conservées sans rejouer les ventes.</div><label>Fichier JSON de l’ancien HTML<input type="file" name="backup" accept=".json,application/json" required></label><label class="check"><input type="checkbox" name="ack" required>J’accepte l’hypothèse de migration : commandes historiques non annulées considérées livrées ; frais inclus dans les paiements totaux. Je contrôlerai les sommes encore détenues par les livreurs.</label>`,
+        "Importer les données",
+      ),
+    );
+  },
+  async retry() {
+    if (!pending) return;
+    await save(pending.action, pending.payload);
+  },
+};
+const forms = {
+  async 'owner-activation'(f){
+    if(f.elements.password.value!==f.elements.confirm.value)throw new Error('Les mots de passe ne correspondent pas.');
+    const {data,error}=await client.auth.signUp({email:'contact.velorasolution@gmail.com',password:f.elements.password.value,options:{emailRedirectTo:location.origin}});
+    if(error)throw error;
+    if(data.session){session=data.session;loadPending();modal.close();await refresh();}
+    else {openModal('Confirmez votre adresse e-mail',`<div class="help-text"><p>Consultez la boîte <strong>contact.velorasolution@gmail.com</strong> et cliquez sur le lien de confirmation Supabase.</p><p>Revenez ensuite sur cette application et connectez-vous avec le mot de passe que vous venez de choisir. Si le lien de confirmation ouvre une page indisponible, votre adresse peut tout de même être confirmée : revenez ici pour vous connecter.</p></div><div class="modal-actions">${action('close','Retour à la connexion','','','primary')}</div>`);}
+  },
+  "global-search"(f) {
+    page = "products";
+    query = f.elements.q.value.trim();
+    filter = "all";
+    render();
+    window.scrollTo(0, 0);
+  },
+  async login(f) {
+    const { error } = await client.auth.signInWithPassword({
+      email: f.elements.email.value.trim(),
+      password: f.elements.password.value,
+    });
+    if (error) throw error;
+    const { data } = await client.auth.getSession();
+    session = data.session;
+    loadPending();
+    await refresh();
+  },
+  async "product-form"(f) {
+    const d = Object.fromEntries(new FormData(f));
+    if (d.image instanceof File && d.image.size)
+      d.photo = await resizePhoto(d.image);
+    if (d.remove_photo) d.photo = "";
+    delete d.image;
+    delete d.remove_photo;
+    await save("product", d);
+  },
+  async "stock-form"(f) {
+    const d = Object.fromEntries(new FormData(f));
+    if (!d.id) throw new Error("Choisissez un produit.");
+    await save("stock", d);
+  },
+  async "sale-form"(f) {
+    if (!cart.length) throw new Error("Ajoutez au moins un produit.");
+    for (const i of cart) {
+      if (!Number.isInteger(i.qty) || i.qty < 1)
+        throw new Error("Quantité invalide.");
+    }
+    const d = Object.fromEntries(new FormData(f));
+    d.items = cart.map((i) => ({ ...i }));
+    d.delivered = f.elements.delivered.checked;
+    orderOffset = 0;
+    await save("sale", d, () => {
+      cart = [];
+      page = "orders";
+      render();
+      notify("Vente enregistrée. Retrouvez-la dans les commandes.");
+    });
+  },
+  "payment-form": (f) => save("payment", Object.fromEntries(new FormData(f))),
+  "deliver-form": (f) => save("deliver", Object.fromEntries(new FormData(f))),
+  "cancel-form"(f) {
+    const d = Object.fromEntries(new FormData(f));
+    d.confirmed = f.elements.confirmed.checked;
+    return save("cancel", d);
+  },
+  "archive-form": (f) => save("archive", Object.fromEntries(new FormData(f))),
+  "contact-form": (f) => save("contact", Object.fromEntries(new FormData(f))),
+  "expense-form": (f) => save("expense", Object.fromEntries(new FormData(f))),
+  "void-expense-form": (f) =>
+    save("void_expense", Object.fromEntries(new FormData(f))),
+  "settings-form": (f) => save("settings", Object.fromEntries(new FormData(f))),
+  "profile-form"(f) {
+    const d = Object.fromEntries(new FormData(f));
+    d.active = f.elements.active.checked;
+    return save("profile", d);
+  },
+  async "import-form"(f) {
+    if (!f.elements.ack.checked)
+      throw new Error("Confirmez les règles de migration.");
+    const file = f.elements.backup.files[0];
+    if (!file || file.size > 8 * 1024 * 1024)
+      throw new Error("Fichier manquant ou supérieur à 8 Mo.");
+    let d;
+    try {
+      d = JSON.parse(await file.text());
+    } catch {
+      throw new Error("Le fichier JSON est invalide.");
+    }
+    if (
+      !Array.isArray(d.products) ||
+      !Array.isArray(d.orders) ||
+      !Array.isArray(d.expenses)
+    )
+      throw new Error("Sauvegarde historique invalide.");
+    delete d.users;
+    await save("import", { data: d });
+  },
+  async "password-form"(f) {
+    if (f.elements.password.value !== f.elements.confirm.value)
+      throw new Error("Les nouveaux mots de passe ne correspondent pas.");
+    const { error: authError } = await client.auth.signInWithPassword({
+      email: session.user.email,
+      password: f.elements.current.value,
+    });
+    if (authError) throw authError;
+    const { error } = await client.auth.updateUser({
+      password: f.elements.password.value,
+    });
+    if (error) throw error;
+    f.reset();
+    notify("Mot de passe modifié.");
+  },
+};
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-action]");
+  if (!b || b.disabled || busy) return;
+  try {
+    await clickActions[b.dataset.action]?.(b);
+  } catch (err) {
+    const el = modal.open ? $(".modal-error", modal) : null;
+    if (el) el.textContent = errorText(err);
+    else notify(errorText(err), true);
+  }
+});
+document.addEventListener("submit", async (e) => {
+  const handler = forms[e.target.id];
+  if (!handler) return;
+  e.preventDefault();
+  if (busy || e.target.dataset.submitting) return;
+  const f = e.target;
+  f.dataset.submitting = "1";
+  const submit = f.querySelector("button[type=submit]");
+  if (submit) submit.disabled = true;
+  try {
+    await handler(f);
+  } catch (err) {
+    const el = $(".modal-error", f);
+    if (el) el.textContent = errorText(err);
+    else notify(errorText(err), true);
+  } finally {
+    delete f.dataset.submitting;
+    if (submit) submit.disabled = false;
+  }
+});
+document.addEventListener("input", (e) => {
+  const t = e.target;
+  if (t.id === "search-products") {
+    query = t.value;
+    $("#products-results").innerHTML = productResults();
+  }
+  if (t.id === "search-orders") {
+    query = t.value;
+    $("#orders-results").innerHTML = orderResults();
+  }
+  if (t.id === "search-movements") {
+    query = t.value;
+    $("#movements-results").innerHTML = movementResults();
+  }
+  if (t.id === "search-contacts") {
+    query = t.value;
+    $("#contacts-results").innerHTML = contactResults(
+      db.contacts.filter((c) =>
+        `${c.name} ${c.phone}`.toLowerCase().includes(query.toLowerCase()),
+      ),
+    );
+  }
+  if (t.id === "sale-search")
+    $("#sale-product").innerHTML =
+      '<option value="">Choisir…</option>' + saleOptions(t.value);
+  if (t.dataset.cartId) {
+    const i = cart.find((i) => i.id === t.dataset.cartId);
+    if (i) i.qty = Number(t.value);
+    saleTotal();
+  }
+  if (t.closest("#sale-form") && ["delivery", "discount"].includes(t.name))
+    saleTotal();
+});
+document.addEventListener("change", (e) => {
+  const t = e.target;
+  if (t.id === "stock-filter") {
+    filter = t.value;
+    $("#products-results").innerHTML = productResults();
+  }
+  if (t.name === "discount_type") saleTotal();
+  if (t.id === "stock-product") {
+    const p = getP(t.value),
+      f = t.closest("form");
+    f.elements.version.value = p?.version || "";
+    if (f.elements.kind.value === "inventory")
+      f.elements.qty.value = p?.qty || 0;
+    if (f.elements.unit_cost) f.elements.unit_cost.value = p?.buy ?? "";
+  }
+  if (t.name === "client") {
+    const c = db?.contacts.find(
+        (c) => c.kind === "client" && c.name === t.value,
+      ),
+      f = t.closest("form");
+    if (c && f?.id === "sale-form") {
+      f.elements.phone.value = c.phone;
+      f.elements.address.value = c.address;
+    }
+  }
+});
+modal.addEventListener("cancel", (e) => {
+  if (busy) e.preventDefault();
+});
+window.addEventListener("afterprint", () => {
+  document.body.classList.remove("ticket");
+  $("#print-root").innerHTML = "";
+});
+window.addEventListener("online", () => {
+  if (db && !modal.open) render();
+  refresh();
+});
+window.addEventListener("offline", () => {
+  if (db && !modal.open) render();
+  notify("Hors connexion : les opérations nécessitent Internet.", true);
+});
+window.addEventListener("focus", () => {
+  if (
+    session &&
+    !modal.open &&
+    !busy &&
+    !document.activeElement?.closest("form")
+  )
+    refresh();
+});
+let polling = false;
+setInterval(async () => {
+  if (
+    polling ||
+    !session ||
+    modal.open ||
+    busy ||
+    document.visibilityState !== "visible" ||
+    !navigator.onLine ||
+    query ||
+    ["settings", "account"].includes(page)
+  )
+    return;
+  polling = true;
+  try {
+    const { data, error } = await client.rpc("atom_revision");
+    if (error) throw error;
+    if (data !== db?.settings.revision && !modal.open && !busy) await refresh();
+  } catch (e) {
+    notify(errorText(e), true);
+  } finally {
+    polling = false;
+  }
+}, 30000);
+async function start() {
+  if (!configured) {
+    app.innerHTML = `<div class="login-main" style="min-height:100dvh"><div class="login-box"><div class="brand" style="display:flex"><img src="/icon.svg" alt=""><strong>ATOM Store</strong></div><h2>Configuration requise</h2><p>Ajoutez VITE_SUPABASE_URL et VITE_SUPABASE_PUBLISHABLE_KEY dans les variables Vercel, puis redéployez. Utilisez uniquement la clé publique publishable, jamais une clé secrète.</p><p>Exécutez aussi supabase/INSTALL.sql et autorisez votre compte comme indiqué dans le guide fourni.</p></div></div>`;
+    return;
+  }
+  app.innerHTML =
+    '<div class="loading"><span class="spinner"></span>Ouverture de votre espace…</div>';
+  const { data, error } = await client.auth.getSession();
+  if (error) throw error;
+  session = data.session;
+  if (session) {
+    loadPending();
+    await refresh();
+  } else loginView();
+  client.auth.onAuthStateChange((event, newSession) => {
+    if (event === "SIGNED_OUT") {
+      session = null;
+      db = null;
+      pending = null;
+      modal.close();
+      loginView();
+    } else if (event === "TOKEN_REFRESHED") session = newSession;
+    else if (
+      event === "SIGNED_IN" &&
+      session?.user.id !== newSession?.user.id
+    ) {
+      session = newSession;
+      loadPending();
+      setTimeout(() => refresh(), 0);
+    }
+  });
+}
+start().catch((e) => {
+  app.innerHTML = `<div class="loading">${esc(errorText(e))}</div>`;
+});

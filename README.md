@@ -49,3 +49,7 @@ Interface harmonisée avec la référence fournie : sidebar blanche, carte orang
 Pour une base déjà installée, exécuter **supabase/UPDATE_INTERFACE.sql** au lieu de rejouer INSTALL.sql. Pour une base neuve, INSTALL.sql inclut déjà les statistiques. Aucune donnée n’est supprimée par le script UPDATE_INTERFACE.
 
 Les indicateurs mensuels reposent sur les commandes créées au cours de chaque mois et leur statut actuel. Le rapport financier continue d’utiliser les dates des événements (livraison, paiement, remboursement). Aucun objectif ou pourcentage de croissance fictif n’a été ajouté.
+
+## Déploiement ATOM Store
+
+Le compte propriétaire est réservé à contact.velorasolution@gmail.com. Le script OWNER_ACTIVATION.sql active son profil administrateur seulement après confirmation de cette adresse e-mail. Garder la confirmation e-mail activée dans Supabase Auth. La première connexion permet au propriétaire de choisir son propre mot de passe.
