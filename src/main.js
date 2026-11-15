@@ -608,15 +608,16 @@ function studioChart(metrics) {
   const series = [...grouped.values()].map(v => ({ ...v, incoming: v.incoming / 100, outgoing: v.outgoing / 100 }));
   if (!series.some(s => s.incoming !== 0 || s.outgoing !== 0)) return empty("Aucun flux de caisse sur cette période.", "chart");
   const width = 800,
-    height = 370,
-    left = 58,
-    zero = 175,
-    upper = 135,
-    lower = 135,
-    max = Math.max(
-      1,
-      ...series.flatMap((s) => [Math.abs(s.incoming), Math.abs(s.outgoing)]),
-    ),
+    height = 290,
+    left = 48,
+    bottom = 34,
+    zero = 200,
+    upper = 160,
+    lower = 48,
+    positiveMax = Math.max(0, ...series.flatMap(s => [s.incoming, -s.outgoing])),
+    negativeMax = Math.max(0, ...series.flatMap(s => [-s.incoming, s.outgoing])),
+    scale = Math.min(positiveMax ? upper / positiveMax : Infinity, negativeMax ? lower / negativeMax : Infinity),
+    max = upper / scale,
     step = (width - left - 15) / Math.max(1, series.length),
     bw = Math.max(5, Math.min(34, step * 0.65));
   let lines = "",
@@ -627,19 +628,19 @@ function studioChart(metrics) {
       : Math.abs(n) >= 1000
         ? Math.round(n / 1000) + "k"
         : String(Math.round(n));
-  for (let i = -3; i <= 3; i++) {
+  for (let i = 0; i <= 3; i++) {
     const y = zero - (upper * i) / 3;
     lines += `<line x1="${left}" y1="${y}" x2="790" y2="${y}" stroke="#edf0ed"/><text x="${left - 10}" y="${y + 4}" text-anchor="end">${compact((max * i) / 3)}</text>`;
   }
   series.forEach((s, i) => {
     const x = left + i * step + (step - bw) / 2,
-      hi = (Math.abs(s.incoming) / max) * (s.incoming >= 0 ? upper : lower),
-      ho = (Math.abs(s.outgoing) / max) * (s.outgoing >= 0 ? lower : upper);
-    bars += `<rect x="${x}" y="${zero - upper}" width="${bw}" height="${upper}" rx="6" fill="#f7f8f6"/><rect x="${x}" y="${s.incoming >= 0 ? zero - hi : zero}" width="${bw}" height="${hi}" rx="4" fill="url(#studio-green)"><title>${esc(s.key)} · Entrées nettes : ${money(s.incoming)}</title></rect><rect x="${x}" y="${s.outgoing >= 0 ? zero : zero - ho}" width="${bw}" height="${ho}" rx="4" fill="url(#studio-orange)"><title>${esc(s.key)} · Sorties nettes : ${money(s.outgoing)}</title></rect>`;
+      hi = Math.abs(s.incoming) * scale,
+      ho = Math.abs(s.outgoing) * scale;
+    bars += `<rect x="${x}" y="${zero - upper}" width="${bw}" height="${upper}" rx="6" fill="#f7f8f6"/><rect x="${x}" y="${s.incoming >= 0 ? zero - hi : zero}" width="${bw}" height="${hi}" rx="4" fill="url(#studio-green)"><title>${esc(s.key)} · Entrées nettes : ${money(s.incoming)}</title></rect><rect x="${x}" y="${s.outgoing >= 0 ? zero + 5 : zero - ho}" width="${bw}" height="${ho}" rx="4" fill="url(#studio-orange)"><title>${esc(s.key)} · Sorties nettes : ${money(s.outgoing)}</title></rect>`;
     if (series.length <= 12 || i % 5 === 0 || i === series.length - 1)
-      bars += `<text x="${x + bw / 2}" y="355" text-anchor="middle">${monthly ? esc(monthName(s.key)) : s.key.slice(-2)}</text>`;
+      bars += `<text x="${x + bw / 2}" y="278" text-anchor="middle">${monthly ? esc(monthName(s.key)) : s.key.slice(-2)}</text>`;
   });
-  return `<details class="chart-data"><summary>Voir les valeurs du graphique</summary><div class="table-wrap"><table><caption>Flux nets par ${monthly ? "mois" : "jour"} (Ar)</caption><thead><tr><th scope="col">Période</th><th scope="col">Entrées</th><th scope="col">Dépenses</th></tr></thead><tbody>${series.map(s => `<tr><th scope="row">${esc(s.key)}</th><td>${money(s.incoming)}</td><td>${money(s.outgoing)}</td></tr>`).join("")}</tbody></table></div></details><div class="chart-scroll" role="region" aria-label="Graphique des flux, défilement horizontal" tabindex="0"><svg class="studio-chart" viewBox="0 0 ${width} ${height}" role="img" aria-label="Entrées et sorties de caisse réelles, sur la période choisie"><defs><pattern id="studio-green" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(-35)"><rect width="6" height="6" fill="#a8d76c"/><rect width="2" height="6" fill="#b9e385"/></pattern><pattern id="studio-orange" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(-35)"><rect width="6" height="6" fill="#ffbd79"/><rect width="2" height="6" fill="#ffd1a0"/></pattern></defs>${lines}${bars}</svg></div>`;
+  return `<svg class="studio-chart" viewBox="0 0 ${width} ${height}" role="img" aria-label="Entrées et sorties de caisse réelles, sur la période choisie"><defs><pattern id="studio-green" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(-35)"><rect width="6" height="6" fill="#a8d76c"/><rect width="2" height="6" fill="#b9e385"/></pattern><pattern id="studio-orange" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(-35)"><rect width="6" height="6" fill="#ffbd79"/><rect width="2" height="6" fill="#ffd1a0"/></pattern></defs>${lines}${bars}</svg><div class="sr-only"><table><caption>Valeurs du graphique en ariary</caption><thead><tr><th scope="col">Période</th><th scope="col">Entrées nettes</th><th scope="col">Dépenses nettes</th></tr></thead><tbody>${series.map(row => `<tr><th scope="row">${esc(row.key)}</th><td>${money(row.incoming)}</td><td>${money(row.outgoing)}</td></tr>`).join("")}</tbody></table></div>`;
 }
 function studioDashboard() {
   const products = activeProducts(),

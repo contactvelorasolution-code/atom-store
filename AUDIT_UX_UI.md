@@ -6,7 +6,7 @@
 
 | Sujet | Constat | Correction |
 |---|---|---|
-| Typographie | Métadonnées de 7 à 11 px et règles mobiles contradictoires | Inter variable auto-hébergée, texte écran de 12 px minimum, contenu courant 13–16 px, champs 16 px, titres 18–34 px selon leur niveau |
+| Typographie | Métadonnées de 7 à 11 px et règles mobiles contradictoires | Inter variable auto-hébergée; tailles de la version précédente restaurées à la demande de l’utilisateur après livraison de la 1.5. Les autres corrections d’accessibilité et de mise en page sont conservées. |
 | Contraste | Textes vert pâle et états orange peu lisibles | Texte principal #202a22, secondaire #596456, erreurs #922424 sur fond clair, bouton principal sombre/blanc |
 | Navigation clavier | Focus peu contrasté, nom du champ mot de passe pollué par son bouton | Focus bleu 3 px, lien d’évitement, labels explicites, bouton avec aria-controls et aria-pressed, focus sur erreurs |
 | Modales | Retour au déclencheur et petits contrôles | Retour du focus, dialogue natif, fermeture Escape hors sauvegarde, cibles principales ≥44 px, débordement vertical contenu |
@@ -45,3 +45,9 @@ Heartbeat 20 s sans lecture métier. Connexion renouvelée après 110 s pour res
 La compilation et la revue des breakpoints ne prouvent pas l’absence de défaut sur un écran réel. Restent à contrôler avec un accès autorisé: dashboard et modales à 320/390/768/1024/1440 px, zoom navigateur 200 %, lecteurs d’écran, clavier mobile et imprimantes 80 mm/A4. Le SSE authentifié n’a pas été exercé entre deux comptes connectés, conformément à la demande de ne pas exécuter de scénarios fonctionnels.
 
 Évolutions métier conservées dans AUDIT_FONCTIONNEL.md: ouverture/clôture de caisse, retours partiels, inventaires groupés, restauration des sauvegardes, commandes fournisseur et SAV. Elles ne sont pas simulées dans les indicateurs.
+
+## Ajustement demandé après livraison
+
+Les tailles de police de la version précédant l’audit ont été rétablies sur desktop et mobile. Le minimum global de 12 px et les agrandissements introduits par l’audit ont été retirés. Certains petits libellés retrouvent donc leur taille antérieure; aucun nouveau seuil minimal de lisibilité n’est revendiqué. SSE, calculs serveur, contraste, focus, labels, favicon et dimensions des cibles tactiles sont conservés.
+
+Le graphique a également retrouvé sa présentation compacte antérieure (dimensions, barres et adaptation aux écrans), en conservant les agrégats serveur et une échelle unitaire cohérente entre entrées et sorties. Les valeurs détaillées restent accessibles aux lecteurs d’écran.
