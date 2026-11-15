@@ -62,3 +62,13 @@ Le menu Ventes remplace Commandes et interroge la totalité de l’historique c�
 Les factures sont exclusivement en A5 portrait, blanches quel que soit le thème. Coordonnées historiques, client, articles et séries, remises, livraison, reçu net et reste à payer utilisent les données enregistrées; aucune TVA, garantie ou identité fiscale n’est inventée. Le PDF passe par la fenêtre d’impression du navigateur. Les longues factures peuvent utiliser plusieurs pages A5.
 
 Compilation et planification SQL réussies. Aucun scénario de vente ni impression réelle exécuté. Les écrans protégés et le papier A5 restent à contrôler avec une session et une imprimante autorisées.
+
+## Version 1.7 — Profits et correctifs du thème sombre
+
+Profits remplace la page d’état. Les calculs et leur périmètre sont détaillés dans README.md. Rapprochement des données présentes: écart nul pour CA des produits, marge des produits, marge des catégories, marge des vendeurs et somme de la série de résultat. API réservée aux administrateurs et calculs décimaux côté PostgreSQL. La trésorerie et le résultat sont présentés séparément.
+
+Les cadres desktop contiennent désormais leur propre défilement; aucune partie du contenu principal ne doit défiler sur le fond extérieur. Sidebar et header restent dans le cadre, hors modales natives et notifications. Les liens de navigation/pagination remontent le conteneur adapté et le SSE conserve la position de lecture. En mobile, les tableaux/graphiques défilent localement et la page garde son défilement naturel.
+
+Correctifs ciblés des fonds clairs résiduels: filtres inactifs, champs readonly/autofill/options, panier, tableaux/cellules, pied de modale, badges et blocs de détail. Couleurs des gains/pertes et lignes graphiques distinctes; courbe de résultat pointillée et tableau accessible pour ne pas dépendre uniquement de la couleur. Facture A5 explicitement exclue de ces fonds sombres.
+
+Tailles de police antérieures conservées. Contrastes calculés sur les couleurs principales, sans prétendre avoir vérifié visuellement toutes les pages connectées ni toutes les combinaisons d’états. Les anciens rapports décrivent des versions antérieures; la présente note et les demandes explicites de retrait des aides priment pour la version 1.7.

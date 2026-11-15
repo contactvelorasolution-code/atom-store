@@ -1,0 +1,57 @@
+.dashboard-profit { margin-top: 20px; }
+.profit-toolbar { display: flex; align-items: center; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }
+.profit-toolbar select { width: auto; min-width: 130px; }
+.profit-dashboard-totals { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 18px; margin-bottom: 12px; }
+.profit-dashboard-totals>div { min-width: 0; }
+.profit-dashboard-totals span { display: block; color: #596456; font-size: 12px; }
+.profit-dashboard-totals strong { display: block; font-size: 25px; letter-spacing: -.035em; margin-top: 6px; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.profit-chart-scroll { overflow-x: auto; max-width: 100%; overscroll-behavior-inline: contain; }
+.profit-chart { width: 100%; min-width: 440px; display: block; }
+.profit-chart text { font-size: 11px; fill: #596456; }
+.profit-chart line { stroke: #e0e6da; stroke-width: 1; }
+.profit-chart .profit-zero { stroke: #8a987f; }
+.profit-line-gross { fill: none; stroke: #5f8038; stroke-width: 2.5; }
+.profit-line-result { fill: none; stroke: #406da8; stroke-width: 2.5; stroke-dasharray: 7 4; }
+.profit-point { fill: #406da8; stroke: #fff; stroke-width: 1.5; }
+.profit-legend { display: flex; justify-content: center; gap: 20px; flex-wrap: wrap; color: #596456; font-size: 12px; margin-block: 8px; }
+.profit-legend span { display: inline-flex; align-items: center; gap: 8px; }
+.profit-legend i { width: 24px; height: 0; border-top: 3px solid #5f8038; }
+.profit-legend .result-key { border-top-color: #406da8; border-top-style: dashed; }
+.profit-headline { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-block: 12px 18px; color: #596456; }
+.profit-kpis { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 14px; margin-bottom: 20px; }
+.profit-kpis .kpi strong { font-size: clamp(20px,2vw,29px); }
+#profit-content>.panel, .profit-grid { margin-bottom: 20px; }
+.profit-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 20px; align-items: start; }
+.profit-grid>* { min-width: 0; }
+#profit-content .panel-title { flex-wrap: wrap; gap: 10px; }
+#profit-content .panel-title>span { font-size: 12px; color: #596456; }
+#profit-content th[scope=row] { font-weight: 450; background: transparent; white-space: normal; min-width: 170px; }
+#profit-content .table-wrap { max-width: 100%; }
+#profit-content .table-wrap td { font-variant-numeric: tabular-nums; white-space: nowrap; }
+#profit-content .table-wrap :is(td,th) { font-size: 12px; }
+.profit-product-filters { display: flex; gap: 12px; padding: 16px; flex-wrap: wrap; }
+.profit-product-filters input { flex: 1 1 220px; width: auto; }
+.profit-product-filters select { flex: 0 1 230px; width: auto; }
+#profit-product-results>.btn { margin: 16px; }
+.profit-range { display: flex; gap: 14px; padding: 16px; margin-bottom: 18px; flex-wrap: wrap; align-items: end; }
+.profit-range label { display: grid; gap: 6px; flex: 1 1 160px; }
+.gain { color: #486b2e; }
+.loss { color: #a12828; }
+.studio-stock-strip { grid-column: 1 / 7; }
+@media (max-width: 1100px) {
+  .profit-kpis { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .profit-grid { grid-template-columns: minmax(0,1fr); }
+}
+@media (max-width: 760px) {
+  .profit-dashboard-totals { grid-template-columns: minmax(0,1fr); gap: 14px; }
+  .profit-dashboard-totals>div { display: flex; justify-content: space-between; align-items: baseline; gap: 14px; }
+  .profit-dashboard-totals strong { font-size: 21px; text-align: right; }
+  .profit-kpis { gap: 10px; }
+  .profit-kpis .kpi { padding: 14px; }
+  .profit-kpis .kpi strong { font-size: 21px; }
+  .dashboard-profit .panel-title { align-items: start; flex-wrap: wrap; gap: 12px; }
+  .dashboard-profit .profit-toolbar { justify-content: flex-start; }
+  .profit-product-filters input,.profit-product-filters select { width: 100%; flex-basis: 100%; }
+  .profit-toolbar select, .profit-range input, .profit-product-filters :is(input,select) { font-size: 16px; }
+  #profit-content .table-wrap :is(td,th) { padding: 11px 12px; }
+}

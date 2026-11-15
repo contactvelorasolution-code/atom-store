@@ -7,6 +7,8 @@ import "./typography.css";
 import "./studio.css";
 import "./features.css";
 import "./invoice.css";
+import "./profits.css";
+import "./dark-audit.css";
 
 const paths = {
   moon: "M20 14a8 8 0 0 1-10-10A9 9 0 1 0 20 14Z",
@@ -363,10 +365,11 @@ async function refresh(show = true) {
   try {
     const data = await fetchState();
     if (session?.user.id !== uid) return;
-    if (db?.settings.revision !== data.settings.revision || db?.server_day !== data.server_day) { reportData = null; ++reportRequest; }
+    if (db?.settings.revision !== data.settings.revision || db?.server_day !== data.server_day) { reportData = null; ++reportRequest; profitData = null; ++profitRequest; }
     db = data;
     orderCache.clear();
     if (page === "orders") await loadSales(false);
+    if (["dashboard","profits"].includes(page) && admin()) await loadProfit(false);
     syncError = false;
     lastSync = new Date().toLocaleTimeString("fr-FR", {
       hour: "2-digit",
@@ -438,6 +441,7 @@ async function save(kind, payload, after) {
       db = await fetchState();
       orderCache.clear();
       if (page === "orders") await loadSales(false);
+      if (["dashboard","profits"].includes(page) && admin()) await loadProfit(false);
       lastSync = new Date().toLocaleTimeString("fr-FR", {
         hour: "2-digit",
         minute: "2-digit",
@@ -465,7 +469,7 @@ function loginView() {
   document.title = "Connexion · ATOM Store";
   db = null;
   syncError = false;
-  app.innerHTML = `<div class="login">${themeButton(true)}<section class="login-art"><div class="brand"><img src="/icon.svg" alt=""><div><strong>ATOM Store</strong><small>GESTION DE STOCK</small></div></div><div><div class="eyebrow" style="color:#a9bd93;margin-bottom:22px">CHAQUE PRODUIT COMPTE</div><h1>Votre stock.<br>En toute clarté.</h1><p>Réceptions, ventes et inventaires : un espace simple pour garder le contrôle de votre boutique.</p></div><div class="art-box">${ic("box")} ATOM Store · Gestion de stock</div></section><section class="login-main" id="main-content" tabindex="-1"><div class="login-box"><div class="brand"><img src="/icon.svg" alt=""><div><strong>ATOM Store</strong><small>GESTION DE STOCK</small></div></div><h2>Bienvenue.</h2><p>Connectez-vous à votre espace de gestion.</p><form id="login" class="form">${field("Adresse e-mail", "email", "", "email", 'required autocomplete="username"')}${field("Mot de passe", "password", "", "password", 'required autocomplete="current-password"')}<div class="modal-error" role="alert"></div><button class="btn primary" type="submit">Se connecter ${ic("arrow")}</button></form><p class="connection-note">Accès réservé aux comptes autorisés par votre administrateur.</p><p class="login-support">Besoin d’un accès ? Votre administrateur peut créer votre compte depuis les paramètres.</p></div></section></div>`;
+  app.innerHTML = `<div class="login">${themeButton(true)}<section class="login-art"><div class="brand"><img src="/icon.svg" alt=""><div><strong>ATOM Store</strong><small>GESTION DE STOCK</small></div></div><div><h1>Votre stock.<br>En toute clarté.</h1></div></section><section class="login-main" id="main-content" tabindex="-1"><div class="login-box"><div class="brand"><img src="/icon.svg" alt=""><div><strong>ATOM Store</strong><small>GESTION DE STOCK</small></div></div><h2>Bienvenue.</h2><form id="login" class="form">${field("Adresse e-mail", "email", "", "email", 'required autocomplete="username"')}${field("Mot de passe", "password", "", "password", 'required autocomplete="current-password"')}<div class="modal-error" role="alert"></div><button class="btn primary" type="submit">Se connecter ${ic("arrow")}</button></form></div></section></div>`;
 }
 const navigation = [
   ["dashboard", "Vue d’ensemble", "home"],
@@ -475,26 +479,31 @@ const navigation = [
   ["contacts", "Contacts", "users"],
   ["finance", "Caisse & rapports", "wallet"],
   ["settings", "Paramètres", "settings"],
-  ["audit", "État & améliorations", "count"],
+  ["profits", "Profits", "chart"],
   ["account", "Mon compte", "users"],
 ];
 function navAllowed(n) {
   return (
-    !(["finance", "settings", "audit"].includes(n[0]) && !admin()) &&
+    !(["finance", "settings", "profits"].includes(n[0]) && !admin()) &&
     !(n[0] === "movements" && !stocker())
   );
 }
+function scrollPageTop() {
+  $('.workspace')?.scrollTo({ top: 0, left: 0 });
+  window.scrollTo({ top: 0, left: 0 });
+}
 function render() {
+  const previousScroll = $(".workspace")?.scrollTop || 0;
   if (!db) return;
   if (!navigation.some(n => n[0] === page && navAllowed(n))) page = "dashboard";
   const title = navigation.find((n) => n[0] === page)?.[1] || "ATOM Store";
   document.title = `${title} · ATOM Store`;
   const primary = navigation
     .filter(navAllowed)
-    .filter((n) => !["account", "settings", "audit"].includes(n[0]));
+    .filter((n) => !["account", "settings"].includes(n[0]));
   const secondary = navigation
     .filter(navAllowed)
-    .filter((n) => ["account", "settings", "audit"].includes(n[0]));
+    .filter((n) => ["account", "settings"].includes(n[0]));
   const navButtons = (items) =>
     items
       .map(
@@ -502,7 +511,7 @@ function render() {
           `<button data-action="nav" data-page="${n[0]}" class="${page === n[0] ? "active" : ""}" ${page === n[0] ? 'aria-current="page"' : ""}>${ic(n[2])}<span>${n[1]}</span></button>`,
       )
       .join("");
-  app.innerHTML = `<div class="layout"><aside class="sidebar"><div class="brand"><img src="/icon.svg" alt=""><div><strong>ATOM<span class="brand-dot"> Store</span></strong><small>GESTION DE STOCK</small></div></div><div class="shop-card"><span class="shop-avatar">${ic("box")}</span><div><strong>${esc(db.settings.shop)}</strong><small>${esc(roles[db.me.role])}</small></div></div><div class="nav-caption">ESPACE DE TRAVAIL</div><nav class="nav" aria-label="Navigation principale">${navButtons(primary)}</nav><div class="nav-caption secondary-caption">GESTION</div><nav class="nav" aria-label="Compte et configuration">${navButtons(secondary)}<button data-action="help">${ic("count")}<span>Aide & raccourcis</span></button></nav><div class="side-bottom"><div class="side-user"><span class="avatar">${esc(db.me.name.charAt(0).toUpperCase())}</span><div><strong>${esc(db.me.name)}</strong><small>${esc(roles[db.me.role])}</small></div></div><button class="logout-button" data-action="logout">${ic("logout")}Se déconnecter</button></div></aside><div class="workspace"><header class="top"><div class="top-title"><small>Bienvenue, ${esc(db.me.name.split(" ")[0])}</small><h1>${esc(page === "dashboard" ? db.settings.shop : title)}</h1></div><div class="top-tools"><form id="global-search" class="global-search">${ic("search")}<input name="q" type="search" placeholder="Rechercher un produit…" aria-label="Rechercher un produit"><kbd>↵</kbd></form><div class="top-user"><span class="avatar">${esc(db.me.name.charAt(0).toUpperCase())}</span><span><strong>${esc(db.me.name)}</strong><small>${esc(session.user.email)}</small></span></div><div class="sync" role="status" hidden><span></span></div>${themeButton()}${action("alerts", "", "bell", 'aria-label="Alertes de stock"', `icon notification-button ${activeProducts().some((p) => p.qty - p.reserved <= p.minimum) ? "has-alert" : ""}`)}${admin() ? action("nav", "", "settings", 'data-page="settings" aria-label="Paramètres"', "icon settings-shortcut") : ""}</div></header><main class="main" id="main-content" tabindex="-1"><div class="live-status" role="status" aria-live="polite"></div><div class="page-heading"><div><div class="eyebrow">VOTRE ESPACE DE GESTION</div><h2>${esc(title)}</h2></div><div class="today-label">${ic("calendar")}${esc(new Intl.DateTimeFormat("fr-FR", { timeZone: "Indian/Antananarivo", dateStyle: "long" }).format(new Date()))}</div></div>${pending ? `<div class="notice error">Une opération reste à confirmer. Reprenez-la pour éviter un double enregistrement. ${action("retry", "Reprendre", "refresh")}</div>` : ""}<div id="view">${views[page]()}</div><footer class="app-footer"><span>ATOM Store</span><span>Chaque produit compte.</span></footer></main></div><nav class="bottom-nav" aria-label="Navigation mobile">${[
+  app.innerHTML = `<div class="layout"><aside class="sidebar"><div class="brand"><img src="/icon.svg" alt=""><div><strong>ATOM<span class="brand-dot"> Store</span></strong><small>GESTION DE STOCK</small></div></div><div class="shop-card"><span class="shop-avatar">${ic("box")}</span><div><strong>${esc(db.settings.shop)}</strong><small>${esc(roles[db.me.role])}</small></div></div><div class="nav-caption">ESPACE DE TRAVAIL</div><nav class="nav" aria-label="Navigation principale">${navButtons(primary)}</nav><div class="nav-caption secondary-caption">GESTION</div><nav class="nav" aria-label="Compte et configuration">${navButtons(secondary)}</nav><div class="side-bottom"><div class="side-user"><span class="avatar">${esc(db.me.name.charAt(0).toUpperCase())}</span><div><strong>${esc(db.me.name)}</strong><small>${esc(roles[db.me.role])}</small></div></div><button class="logout-button" data-action="logout">${ic("logout")}Se déconnecter</button></div></aside><div class="workspace"><header class="top"><div class="top-title"><small>Bienvenue, ${esc(db.me.name.split(" ")[0])}</small><h1>${esc(page === "dashboard" ? db.settings.shop : title)}</h1></div><div class="top-tools"><form id="global-search" class="global-search">${ic("search")}<input name="q" type="search" placeholder="Rechercher un produit…" aria-label="Rechercher un produit"><kbd>↵</kbd></form><div class="top-user"><span class="avatar">${esc(db.me.name.charAt(0).toUpperCase())}</span><span><strong>${esc(db.me.name)}</strong><small>${esc(session.user.email)}</small></span></div><div class="sync" role="status" hidden><span></span></div>${themeButton()}${action("alerts", "", "bell", 'aria-label="Alertes de stock"', `icon notification-button ${activeProducts().some((p) => p.qty - p.reserved <= p.minimum) ? "has-alert" : ""}`)}${admin() ? action("nav", "", "settings", 'data-page="settings" aria-label="Paramètres"', "icon settings-shortcut") : ""}</div></header><main class="main" id="main-content" tabindex="-1"><div class="live-status" role="status" aria-live="polite"></div><div class="page-heading"><div><div class="eyebrow">VOTRE ESPACE DE GESTION</div><h2>${esc(title)}</h2></div><div class="today-label">${ic("calendar")}${esc(new Intl.DateTimeFormat("fr-FR", { timeZone: "Indian/Antananarivo", dateStyle: "long" }).format(new Date()))}</div></div>${pending ? `<div class="notice error">Une opération reste à confirmer. Reprenez-la pour éviter un double enregistrement. ${action("retry", "Reprendre", "refresh")}</div>` : ""}<div id="view">${views[page]()}</div></main></div><nav class="bottom-nav" aria-label="Navigation mobile">${[
     ["dashboard", "Accueil", "home"],
     ["products", "Stock", "box"],
     ["sale", "Vendre", "plus"],
@@ -515,6 +524,7 @@ function render() {
     )
     .join("")}</nav></div>`;
   arrangeDashboard();
+  if ($(".workspace")) $(".workspace").scrollTop = previousScroll;
   updateSyncStatus();
 }
 function arrangeDashboard() {
@@ -523,7 +533,7 @@ function arrangeDashboard() {
   if (quick && content) content.before(quick);
 }
 function kpi(label, value, foot = "", accent = false) {
-  return `<div class="kpi ${accent ? "accent" : ""}"><small>${esc(label)}</small><strong>${esc(value)}</strong><div class="foot">${esc(foot)}</div></div>`;
+  return `<div class="kpi ${accent ? "accent" : ""}"><small>${esc(label)}</small><strong>${esc(value)}</strong></div>`;
 }
 let dashboardCategory = "all";
 function miniKpi(label, value, caption, icon) {
@@ -719,7 +729,7 @@ function studioDashboard() {
       ? [["stock-start", "Compter", "count", 'data-kind="inventory"']]
       : []),
   ];
-  return `<div class="studio-dashboard"><section class="studio-overview panel"><div class="studio-overview-chart"><div class="studio-card-head"><div><strong class="studio-balance">${admin() ? money(m.net) : number(available)}</strong><p>${admin() ? "Flux net de caisse" : "Unités disponibles"}</p></div>${admin() ? `<select id="dashboard-period" aria-label="Période du dashboard"><option value="week" ${dashboardPeriod === "week" ? "selected" : ""}>7 jours</option><option value="month" ${dashboardPeriod === "month" ? "selected" : ""}>Ce mois</option><option value="year" ${dashboardPeriod === "year" ? "selected" : ""}>Cette année</option></select>` : '<span class="period-pill">12 mois</span>'}</div><div class="studio-legend"><span><i></i>${admin() ? "Entrées" : "Livrés"}</span><span><i></i>${admin() ? "Dépenses" : "Réservés"}</span>${!admin() ? "<span><i></i>Annulés</span>" : ""}</div>${studioChart(m)}<small class="studio-chart-note">${admin() ? "Paiements et dépenses de la période, sans fonds d’ouverture." : "Quantités par mois de commande, sur les douze derniers mois."}</small></div><aside class="studio-overview-stats"><div><span>${admin() ? "Entrées nettes" : "Stock physique"}</span><strong>${admin() ? money(m.incoming) : number(physical)}</strong><small>${admin() ? "Encaissements − remboursements" : "Unités présentes"}</small></div><div><span>${admin() ? "Dépenses nettes" : "Stock réservé"}</span><strong>${admin() ? money(m.outgoing) : number(reserved)}</strong><small>${admin() ? "Paiements − corrections" : "À livrer aux clients"}</small></div><div><span>${admin() ? "Stock au coût moyen" : "Références actives"}</span><strong>${admin() ? money(db.stock.value) : number(products.length)}</strong><small>${admin() ? "Valeur physique du stock" : "Dans le catalogue"}</small></div></aside></section><aside class="studio-shop panel"><div class="studio-card-head"><div><h2>Ma boutique</h2><p>Stock & actions rapides</p></div>${action("nav", "", "arrow", 'data-page="products" aria-label="Catalogue"', "icon")}</div><div class="studio-stock-card"><div><span>Stock disponible</span>${ic("box")}</div><strong>${number(available)}<small>unités</small></strong><div class="studio-stock-card-bottom"><span>${esc(db.settings.shop)}</span><span>${products.length} réf.</span></div><div class="card-pattern" aria-hidden="true"></div></div><div class="studio-actions">${actions.map(([a, l, i, extra]) => `<div>${action(a, "", i, extra + ' aria-label="' + l + '"', "icon")}<span>${l}</span></div>`).join("")}</div><div class="studio-contact-head"><h3>À réapprovisionner</h3>${badge(low.length + " réf.", "neutral")}</div><div class="studio-low-list">${
+  return `<div class="studio-dashboard"><section class="studio-overview panel"><div class="studio-overview-chart"><div class="studio-card-head"><div><strong class="studio-balance">${admin() ? money(m.net) : number(available)}</strong><p>${admin() ? "Flux net de caisse" : "Unités disponibles"}</p></div>${admin() ? `<select id="dashboard-period" aria-label="Période du dashboard"><option value="week" ${dashboardPeriod === "week" ? "selected" : ""}>7 jours</option><option value="month" ${dashboardPeriod === "month" ? "selected" : ""}>Ce mois</option><option value="year" ${dashboardPeriod === "year" ? "selected" : ""}>Cette année</option></select>` : '<span class="period-pill">12 mois</span>'}</div><div class="studio-legend"><span><i></i>${admin() ? "Entrées" : "Livrés"}</span><span><i></i>${admin() ? "Dépenses" : "Réservés"}</span>${!admin() ? "<span><i></i>Annulés</span>" : ""}</div>${studioChart(m)}</div><aside class="studio-overview-stats"><div><span>${admin() ? "Entrées nettes" : "Stock physique"}</span><strong>${admin() ? money(m.incoming) : number(physical)}</strong><small>${admin() ? "Encaissements − remboursements" : "Unités présentes"}</small></div><div><span>${admin() ? "Dépenses nettes" : "Stock réservé"}</span><strong>${admin() ? money(m.outgoing) : number(reserved)}</strong><small>${admin() ? "Paiements − corrections" : "À livrer aux clients"}</small></div><div><span>${admin() ? "Stock au coût moyen" : "Références actives"}</span><strong>${admin() ? money(db.stock.value) : number(products.length)}</strong><small>${admin() ? "Valeur physique du stock" : "Dans le catalogue"}</small></div></aside></section><aside class="studio-shop panel"><div class="studio-card-head"><div><h2>Ma boutique</h2><p>Stock & actions rapides</p></div>${action("nav", "", "arrow", 'data-page="products" aria-label="Catalogue"', "icon")}</div><div class="studio-stock-card"><div><span>Stock disponible</span>${ic("box")}</div><strong>${number(available)}<small>unités</small></strong><div class="studio-stock-card-bottom"><span>${esc(db.settings.shop)}</span><span>${products.length} réf.</span></div><div class="card-pattern" aria-hidden="true"></div></div><div class="studio-actions">${actions.map(([a, l, i, extra]) => `<div>${action(a, "", i, extra + ' aria-label="' + l + '"', "icon")}<span>${l}</span></div>`).join("")}</div><div class="studio-contact-head"><h3>À réapprovisionner</h3>${badge(low.length + " réf.", "neutral")}</div><div class="studio-low-list">${
     low.length
       ? low
           .slice(0, 4)
@@ -729,7 +739,7 @@ function studioDashboard() {
           )
           .join("")
       : '<p class="muted">Aucune alerte de stock.</p>'
-  }</div></aside><section class="studio-stock-strip panel"><div class="studio-card-head"><div><h2>Disponibilité du stock</h2><p>Physique, réservé et disponible</p></div>${ic("box")}</div><div class="studio-stock-track"><span style="width:${physical ? (available / physical) * 100 : 0}%"></span></div><div class="studio-strip-labels"><strong>${number(available)} disponible(s)</strong><span>${number(reserved)} réservé(s)</span></div></section><section class="studio-tip panel"><div><h2>Chaque sortie compte.</h2><p>${admin() ? "Gardez une trace de vos achats et dépenses, puis enregistrez les marchandises reçues dans le stock." : "Vérifiez les disponibilités avant de préparer une nouvelle commande."}</p>${action(admin() ? "expense-purchase" : "new-sale", admin() ? "Enregistrer un achat" : "Nouvelle vente", "arrow", "", "text-button")}</div><div class="studio-tip-tiles" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div></section><section class="studio-analysis panel"><div class="studio-card-head"><div><h2>${admin() ? "Analyse des dépenses" : "Votre catalogue"}</h2><p>${admin() ? "Dépenses − corrections de la période" : "Stock actif"}</p></div>${ic("chart")}</div><strong class="studio-small-value">${admin() ? money(catSum) : number(products.length)}</strong><div class="studio-distribution">${admin() && positiveSum && categoryRows.every(c => c[1] >= 0) ? positiveCategories.map((c, i) => `<span class="cat-${i % 5}" style="width:${(c[1] / positiveSum) * 100}%"></span>`).join("") : ""}</div><div class="studio-analysis-list">${
+  }</div></aside><section class="studio-stock-strip panel"><div class="studio-card-head"><div><h2>Disponibilité du stock</h2><p>Physique, réservé et disponible</p></div>${ic("box")}</div><div class="studio-stock-track"><span style="width:${physical ? (available / physical) * 100 : 0}%"></span></div><div class="studio-strip-labels"><strong>${number(available)} disponible(s)</strong><span>${number(reserved)} réservé(s)</span></div></section><section class="studio-analysis panel"><div class="studio-card-head"><div><h2>${admin() ? "Analyse des dépenses" : "Votre catalogue"}</h2><p>${admin() ? "Dépenses − corrections de la période" : "Stock actif"}</p></div>${ic("chart")}</div><strong class="studio-small-value">${admin() ? money(catSum) : number(products.length)}</strong><div class="studio-distribution">${admin() && positiveSum && categoryRows.every(c => c[1] >= 0) ? positiveCategories.map((c, i) => `<span class="cat-${i % 5}" style="width:${(c[1] / positiveSum) * 100}%"></span>`).join("") : ""}</div><div class="studio-analysis-list">${
     admin()
       ? categoryRows.length
         ? categoryRows
@@ -740,7 +750,7 @@ function studioDashboard() {
             .join("")
         : '<p class="muted">Aucune dépense sur cette période.</p>'
       : `<div><span>Stock physique</span><strong>${number(physical)}</strong></div><div><span>Disponible</span><strong>${number(available)}</strong></div><div><span>Réservé</span><strong>${number(reserved)}</strong></div>`
-  }</div></section><section class="studio-health panel"><div class="studio-card-head"><div><h2>Santé du stock</h2><p>Références au-dessus du seuil d’alerte</p></div>${ic("target")}</div><div class="studio-gauge" style="--health:${healthy}"><svg viewBox="0 0 240 145" aria-hidden="true"><path d="M25 120a95 95 0 0 1 190 0" pathLength="100" fill="none" stroke="#f1f3ef" stroke-width="30"/><path d="M25 120a95 95 0 0 1 190 0" pathLength="100" fill="none" stroke="#a6d367" stroke-width="30" stroke-dasharray="${healthy} 100"/></svg><div><strong>${db.stock.health == null ? "—" : healthy + "%"}</strong><span>des références actives</span></div></div><p>${low.length ? `${low.length} référence(s) à surveiller. Préparez le prochain réapprovisionnement.` : products.length ? "Votre stock ne présente aucune alerte." : "Ajoutez un produit pour suivre la santé de votre stock."}</p></section><section class="studio-top-products panel"><div class="studio-card-head"><div><h2>Produits à suivre</h2><p>Disponibilité actuelle</p></div>${action("nav", "", "arrow", 'data-page="products" aria-label="Catalogue"', "icon")}</div>${
+  }</div></section><section class="studio-health panel"><div class="studio-card-head"><div><h2>Santé du stock</h2><p>Références au-dessus du seuil d’alerte</p></div>${ic("target")}</div><div class="studio-gauge" style="--health:${healthy}"><svg viewBox="0 0 240 145" aria-hidden="true"><path d="M25 120a95 95 0 0 1 190 0" pathLength="100" fill="none" stroke="#f1f3ef" stroke-width="30"/><path d="M25 120a95 95 0 0 1 190 0" pathLength="100" fill="none" stroke="#a6d367" stroke-width="30" stroke-dasharray="${healthy} 100"/></svg><div><strong>${db.stock.health == null ? "—" : healthy + "%"}</strong><span>des références actives</span></div></div><p>${low.length ? `${low.length} référence(s) en alerte` : products.length ? "Aucune alerte" : "Aucun produit"}</p></section><section class="studio-top-products panel"><div class="studio-card-head"><div><h2>Produits à suivre</h2><p>Disponibilité actuelle</p></div>${action("nav", "", "arrow", 'data-page="products" aria-label="Catalogue"', "icon")}</div>${
     products
       .slice(0, 4)
       .map(
@@ -750,9 +760,98 @@ function studioDashboard() {
       .join("") || empty("Aucun produit.")
   }</section><aside class="studio-transactions panel"><div class="studio-card-head"><div><h2>${admin() ? "Dernières transactions" : "Dernières commandes"}</h2><p>Historique récent</p></div>${action("nav", "", "arrow", `data-page="${admin() ? "finance" : "orders"}" aria-label="Historique"`, "icon")}</div><div class="studio-transaction-head"><span>Opération</span><span>Montant</span></div>${history.length ? history.map((t) => `<div class="studio-transaction"><span class="studio-tx-icon">${ic(t.amount < 0 ? "up" : "down")}</span><div><strong>${esc(t.label)}</strong><small>${date(t.date)}</small></div><div class="right"><strong>${t.amount < 0 ? "− " : admin() ? "+ " : ""}${money(Math.abs(t.amount))}</strong><small>${esc(t.mode)}</small></div></div>`).join("") : empty("Aucune opération enregistrée.", "history")}</aside></div>`;
 }
+let profitPeriod = 'month', profitFrom = '', profitTo = '', profitData = null, profitError = '', profitRequest = 0;
+let profitSearch = '', profitSort = 'margin-desc', profitExpanded = false;
+const percent = value => value === null || value === undefined ? '—' : number(value) + ' %';
+const shortDate = value => value ? value.split('-').reverse().join('/') : '—';
+function profitRange() {
+  const end = db?.server_day || today();
+  if (profitPeriod === 'custom') return { from: profitFrom || end.slice(0,7)+'-01', to: profitTo || end };
+  if (profitPeriod === 'week') { const start = new Date(end+'T12:00:00Z'); start.setUTCDate(start.getUTCDate()-6); return { from: start.toISOString().slice(0,10), to: end }; }
+  return { from: profitPeriod === 'year' ? end.slice(0,4)+'-01-01' : end.slice(0,7)+'-01', to: end };
+}
+function profitPeriodSelect(id) {
+  return `<select id="${id}" aria-label="Période des profits">${[['week','7 jours'],['month','Ce mois'],['year','Cette année'],...(id==='profit-period'?[['custom','Personnalisée']]:[])].map(([v,l])=>`<option value="${v}" ${profitPeriod===v?'selected':''}>${l}</option>`).join('')}</select>`;
+}
+async function loadProfit(show = true) {
+  if (!admin()) { profitData = null; return; }
+  const request = ++profitRequest, uid = session?.user.id, range = profitRange();
+  profitError = '';
+  try {
+    const { data, error } = await client.rpc('atom_profit', { p_from: range.from, p_to: range.to, p_detail: page === 'profits' });
+    if (error) throw error;
+    if (request !== profitRequest || uid !== session?.user.id) return;
+    profitData = data;
+  } catch(e) {
+    if (request !== profitRequest || uid !== session?.user.id) return;
+    profitData = null; profitError = errorText(e);
+  }
+  if (show && page === 'profits' && $('#profit-content')) $('#profit-content').innerHTML = profitContent();
+  if (show && page === 'dashboard' && $('#dashboard-profit')) $('#dashboard-profit').innerHTML = dashboardProfitBody();
+}
+function profitChart(data) {
+  const rows = new Map(), monthly = data.series.length > 62;
+  for (const row of data.series) {
+    const key = row.key.slice(0, monthly ? 7 : 10), item = rows.get(key) || { key, margin:0, result:0 };
+    item.margin += Math.round(Number(row.margin)*100); item.result += Math.round(Number(row.result)*100); rows.set(key,item);
+  }
+  const series = [...rows.values()].map(r=>({...r,margin:r.margin/100,result:r.result/100}));
+  if (!series.some(r=>r.margin || r.result)) return empty('Aucun profit enregistré sur cette période.','chart');
+  const width=760,height=270,left=65,right=18,top=24,bottom=38;
+  const values=series.flatMap(r=>[r.margin,r.result]), high=Math.max(0,...values),low=Math.min(0,...values),span=Math.max(1,high-low),pad=span*.12;
+  const max=high+pad,min=low-pad, y=v=>top+(max-v)/(max-min)*(height-top-bottom),x=i=>left+i*(width-left-right)/Math.max(1,series.length-1);
+  const compact=v=>new Intl.NumberFormat('fr-FR',{notation:'compact',maximumFractionDigits:1}).format(v);
+  let grid=''; for(let i=0;i<=4;i++){const v=min+(max-min)*i/4;grid+=`<line x1="${left}" x2="${width-right}" y1="${y(v)}" y2="${y(v)}"/><text x="${left-8}" y="${y(v)+3}" text-anchor="end">${compact(v)}</text>`;}
+  const path=key=>series.map((r,i)=>`${i?'L':'M'} ${x(i)} ${y(r[key])}`).join(' ');
+  const labels=series.map((r,i)=>i===0||i===series.length-1||i%Math.max(1,Math.ceil(series.length/6))===0?`<text x="${x(i)}" y="${height-13}" text-anchor="middle">${monthly?esc(monthName(r.key)):r.key.slice(8)+'/'+r.key.slice(5,7)}</text>`:'').join('');
+  return `<div class="profit-chart-scroll" role="region" aria-label="Évolution des profits" tabindex="0"><svg class="profit-chart" viewBox="0 0 ${width} ${height}" role="img" aria-label="Marge brute et résultat estimé avant impôts"><line class="profit-zero" x1="${left}" x2="${width-right}" y1="${y(0)}" y2="${y(0)}"/>${grid}<path class="profit-line-gross" d="${path('margin')}"/><path class="profit-line-result" d="${path('result')}"/>${series.map((r,i)=>`<circle class="profit-point" cx="${x(i)}" cy="${y(r.result)}" r="3"><title>${esc(r.key)} · Marge brute ${money(r.margin)} · Résultat ${money(r.result)}</title></circle>`).join('')}${labels}</svg></div><div class="profit-legend"><span><i class="gross-key"></i>Marge brute</span><span><i class="result-key"></i>Résultat estimé avant impôts</span></div><div class="sr-only"><table><caption>Profits en ariary</caption><thead><tr><th scope="col">Période</th><th scope="col">Marge brute</th><th scope="col">Résultat estimé</th></tr></thead><tbody>${series.map(r=>`<tr><th scope="row">${esc(r.key)}</th><td>${money(r.margin)}</td><td>${money(r.result)}</td></tr>`).join('')}</tbody></table></div>`;
+}
+function dashboardProfitBody() {
+  const header=`<div class="panel-title"><h2>Analyse des profits</h2><div class="profit-toolbar">${profitPeriodSelect('dashboard-profit-period')}${action('nav','Profits','arrow','data-page="profits"')}</div></div>`;
+  if(profitError) return header+`<div class="panel-body notice error">${esc(profitError)}</div>`;
+  if(!profitData) return header+'<div class="empty" role="status">Chargement…</div>';
+  return header+`<div class="panel-body"><div class="profit-dashboard-totals"><div><span>Marge brute</span><strong>${money(profitData.gross_margin)}</strong></div><div><span>Résultat estimé avant impôts</span><strong class="${Number(profitData.operating_result)<0?'loss':'gain'}">${money(profitData.operating_result)}</strong></div><div><span>Taux de marque</span><strong>${percent(profitData.gross_rate)}</strong></div></div>${profitChart(profitData)}</div>`;
+}
+function dashboardProfit() { return admin()?`<section class="panel dashboard-profit" id="dashboard-profit">${dashboardProfitBody()}</section>`:''; }
+function changeValue(current,previous,inverse=false) {
+  const delta=Number(current)-Number(previous),direction=inverse?-delta:delta,pct=Number(previous)!==0?100*delta/Math.abs(Number(previous)):null;
+  return `<span class="${direction<0?'loss':direction>0?'gain':''}">${delta>0?'+ ':delta<0?'− ':''}${money(Math.abs(delta))}${pct===null?'':` (${pct>0?'+':''}${percent(Math.round(pct*100)/100)})`}</span>`;
+}
+function dataTable(headers,rows,caption='') {
+  return `<div class="table-wrap" role="region" ${caption?`aria-label="${esc(caption)}"`:''} tabindex="0"><table>${caption?`<caption class="sr-only">${esc(caption)}</caption>`:''}<thead><tr>${headers.map((h,i)=>`<th scope="col"${i?' class="right"':''}>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.length?rows.map(row=>`<tr>${row.map((v,i)=>i?`<td class="right">${v}</td>`:`<th scope="row">${v}</th>`).join('')}</tr>`).join(''):`<tr><td colspan="${headers.length}">Aucune donnée</td></tr>`}</tbody></table></div>`;
+}
+function profitProductRows() {
+  const rows=(profitData?.products||[]).filter(p=>`${p.name} ${p.category}`.toLowerCase().includes(profitSearch.toLowerCase()));
+  rows.sort((a,b)=>profitSort==='sales'?Number(b.sales)-Number(a.sales):profitSort==='margin-asc'?Number(a.margin)-Number(b.margin):Number(b.margin)-Number(a.margin));
+  const visible=profitExpanded?rows:rows.slice(0,50);
+  return dataTable(['Produit','Unités nettes','CA net','Coût vendu','Marge brute','Taux de marque'],visible.map(p=>[esc(p.name),number(p.units),money(p.sales),money(p.cost),`<span class="${Number(p.margin)<0?'loss':'gain'}">${money(p.margin)}</span>`,percent(Number(p.sales)>0?Math.round(10000*Number(p.margin)/Number(p.sales))/100:null)]),'Profits par produit')+(rows.length>50?action('profit-expand',profitExpanded?'Afficher 50 produits':`Afficher les ${rows.length} produits`):'');
+}
+function profitContent() {
+  if(profitError) return `<div class="notice error" role="alert">${esc(profitError)} ${action('profit-load','Réessayer')}</div>`;
+  const p=profitData;if(!p)return '<div class="empty" role="status">Chargement des profits…</div>';
+  const prev=p.previous, quality=Number(p.missing_cost_lines),status=quality?'Calcul partiel':!Number(p.delivered_orders)&&!Number(p.returned_orders)&&!Number(p.charges)?'Sans activité':Number(p.operating_result)>0?'Bénéficiaire':Number(p.operating_result)<0?'Déficitaire':'À l’équilibre';
+  const pnl=[['Ventes de marchandises nettes',money(p.sales)],['Coût des articles vendus',money(-Number(p.cost))],['Marge brute',money(p.gross_margin)],['Livraison facturée',money(p.delivery_income)],['Charges enregistrées',money(-Number(p.charges))],['Résultat estimé avant impôts',`<strong class="${Number(p.operating_result)<0?'loss':'gain'}">${money(p.operating_result)}</strong>`]];
+  return `<div class="profit-headline"><span>${shortDate(p.from)} — ${shortDate(p.to)}</span>${badge(status,Number(p.operating_result)<0?'bad':quality?'warn':'neutral')}</div><div class="profit-kpis">${kpi('CA marchandises net',money(p.sales))}${kpi('Marge brute',money(p.gross_margin))}${kpi('Charges enregistrées',money(p.charges))}${kpi('Résultat estimé avant impôts',money(p.operating_result),'',true)}</div><section class="panel profit-evolution"><div class="panel-title"><h2>Évolution des profits</h2></div><div class="panel-body">${profitChart(p)}</div></section><div class="profit-grid"><section class="panel"><div class="panel-title"><h2>Compte de résultat</h2></div>${dataTable(['Poste','Montant'],pnl)}</section><section class="panel"><div class="panel-title"><h2>Rentabilité</h2></div>${dataTable(['Indicateur','Valeur'],[['Taux de marque',percent(p.gross_rate)],['Taux de marge sur coût',percent(p.markup_rate)],['Marge d’exploitation estimée',percent(p.operating_rate)],['Panier moyen livré',p.average_basket===null?'—':money(p.average_basket)],['Livraisons',number(p.delivered_orders)],['Retours',number(p.returned_orders)],['Unités nettes',number(p.units)],['Lignes vendues sous coût',number(p.below_cost_lines)]])}</section></div><section class="panel"><div class="panel-title"><h2>Comparaison</h2><span>${shortDate(prev.from)} — ${shortDate(prev.to)}</span></div>${dataTable(['Indicateur','Période sélectionnée','Période précédente','Écart'],[['CA net',money(p.sales),money(prev.sales),changeValue(p.sales,prev.sales)],['Marge brute',money(p.gross_margin),money(prev.gross_margin),changeValue(p.gross_margin,prev.gross_margin)],['Charges',money(p.charges),money(prev.charges),changeValue(p.charges,prev.charges,true)],['Résultat estimé',money(p.operating_result),money(prev.operating_result),changeValue(p.operating_result,prev.operating_result)]])}</section><section class="panel"><div class="panel-title"><h2>Profits par produit</h2></div><div class="profit-product-filters"><input id="profit-product-search" type="search" aria-label="Rechercher dans les profits par produit" value="${esc(profitSearch)}" placeholder="Produit ou catégorie…"><select id="profit-product-sort" aria-label="Trier les profits"><option value="margin-desc" ${profitSort==='margin-desc'?'selected':''}>Marge décroissante</option><option value="margin-asc" ${profitSort==='margin-asc'?'selected':''}>Marge croissante</option><option value="sales" ${profitSort==='sales'?'selected':''}>Chiffre d’affaires</option></select></div><div id="profit-product-results">${profitProductRows()}</div></section><div class="profit-grid"><section class="panel"><div class="panel-title"><h2>Catégories actuelles</h2></div>${dataTable(['Catégorie','CA net','Coût','Marge brute'],p.categories.map(c=>[esc(c.category),money(c.sales),money(c.cost),money(c.margin)]))}</section><section class="panel"><div class="panel-title"><h2>Marge brute par vendeur</h2></div>${dataTable(['Vendeur','Ventes nettes','CA net','Marge brute'],p.sellers.map(v=>[esc(v.name||'Non renseigné'),number(v.orders),money(v.sales),money(v.margin)]))}</section></div><div class="profit-grid"><section class="panel"><div class="panel-title"><h2>Charges par catégorie</h2></div>${dataTable(['Catégorie','Montant'],p.charge_categories.map(c=>[esc(c.category),money(c.amount)]))}</section><section class="panel"><div class="panel-title"><h2>Retours et remises</h2></div>${dataTable(['Indicateur','Montant'],[['Ventes livrées après remises',money(p.delivered_sales)],['Retours de marchandises',money(p.returned_sales)],['Remises sur ventes livrées',money(p.discounts)],['Achats de marchandises payés',money(p.purchases)],['Flux de trésorerie de la période',money(p.cash_flow)]])}</section></div><div class="profit-grid"><section class="panel"><div class="panel-title"><h2>Situation actuelle</h2></div>${dataTable(['Poste','Montant'],[['Créances sur ventes livrées',money(p.position.receivables)],['Commandes réservées à encaisser',money(p.position.reserved_due)],['Acomptes sur commandes réservées',money(p.position.advances)],['Stock actuel au coût',money(p.position.stock_value)]])}</section><section class="panel"><div class="panel-title"><h2>Écarts de stock et qualité des données</h2></div>${dataTable(['Indicateur','Valeur'],[['Variation valorisée des sorties / inventaires',money(p.stock_effect)],['Résultat après écarts de stock',p.result_after_stock===null?'—':money(p.result_after_stock)],['Lignes sans coût d’achat',number(p.missing_cost_lines)],['Lignes au coût nul',number(p.zero_cost_lines)],['Écarts de stock sans coût',number(p.stock_missing_cost)],['Factures historiques importées',number(p.imported_orders)]])}</section></div>`;
+}
+function profitsView() {
+  const range=profitRange();
+  return `<div class="toolbar profit-toolbar">${profitPeriodSelect('profit-period')}${action('export-profits','Exporter CSV','down')}</div>${profitPeriod==='custom'?`<form id="profit-range" class="panel profit-range"><label>Du<input type="date" name="from" value="${range.from}" required></label><label>Au<input type="date" name="to" value="${range.to}" required></label><button class="btn" type="submit">Appliquer</button></form>`:''}<div id="profit-content">${profitContent()}</div>`;
+}
+function exportProfits() {
+  if(!profitData || profitError) throw new Error('Aucun rapport de profits disponible.');
+  const p=profitData;
+  csv('ATOM-Store-profits-'+p.from+'-'+p.to+'.csv',[
+    ['Période',p.from,p.to],['Indicateur','Montant / valeur'],['CA net',p.sales],['Coût vendu',p.cost],['Marge brute',p.gross_margin],['Livraison facturée',p.delivery_income],['Charges',p.charges],['Résultat estimé avant impôts',p.operating_result],['Taux de marque (%)',p.gross_rate],['Taux de marge sur coût (%)',p.markup_rate],['Marge exploitation estimée (%)',p.operating_rate],['Achats payés',p.purchases],['Flux trésorerie',p.cash_flow],['Écarts de stock',p.stock_effect],['Résultat après écarts de stock',p.result_after_stock],[],
+    ['Comparaison',p.previous.from,p.previous.to],['Indicateur','Période sélectionnée','Période précédente'],...['sales','gross_margin','charges','operating_result'].map((key,i)=>[['CA net','Marge brute','Charges','Résultat estimé'][i],p[key],p.previous[key]]),[],
+    ['Produit','Catégorie actuelle','Unités nettes','CA net','Coût vendu','Marge brute'],...p.products.map(r=>[r.name,r.category,r.units,r.sales,r.cost,r.margin]),[],
+    ['Catégorie actuelle','CA net','Coût vendu','Marge brute'],...p.categories.map(r=>[r.category,r.sales,r.cost,r.margin]),[],
+    ['Vendeur','Ventes nettes','CA net','Marge brute'],...p.sellers.map(r=>[r.name,r.orders,r.sales,r.margin]),[],['Charge','Montant'],...p.charge_categories.map(r=>[r.category,r.amount])
+  ]);
+}
+
 const views = {
   dashboard() {
-    return studioDashboard();
+    return studioDashboard() + dashboardProfit();
   },
   products() {
     return `<div class="toolbar"><div class="search">${ic("search")}<input id="search-products" type="search" value="${esc(query)}" placeholder="Nom, référence, série…" aria-label="Rechercher un produit"></div><select id="stock-filter" aria-label="Filtrer le stock"><option value="all" ${filter === "all" ? "selected" : ""}>Tous les produits</option><option value="low" ${filter === "low" ? "selected" : ""}>Stock faible</option><option value="out" ${filter === "out" ? "selected" : ""}>Rupture</option><option value="archived" ${filter === "archived" ? "selected" : ""}>Archivés</option></select>${admin() ? action("new-product", "Produit", "plus", "", "primary") : ""}${action("export-products", "CSV", "down")}</div><div id="products-results">${productResults()}</div>`;
@@ -771,7 +870,7 @@ const views = {
     return `<div class="toolbar"><div class="search">${ic("search")}<input id="search-contacts" type="search" value="${esc(query)}" placeholder="Nom ou téléphone…" aria-label="Rechercher un contact"></div>${action("new-contact", "Ajouter", "plus", "", "primary")}</div><div id="contacts-results">${contactResults(list)}</div>`;
   },
   finance() {
-    return `<section class="cash-entry panel"><div class="cash-entry-copy"><span class="eyebrow">DÉPENSES & SORTIES DE CAISSE</span><h2>Enregistrer l’argent sorti.</h2><p>Achat de marchandises, transport ou autre dépense : chaque paiement reste tracé dans votre caisse.</p></div><div class="cash-entry-actions">${action("expense-purchase", "Achat de marchandises", "box", "", "primary")}${action("expense", "Autre dépense", "plus", "", "soft")}</div></section><div class="toolbar finance-toolbar">${action("export-finance", "Exporter CSV", "down")}</div><div class="panel" style="margin-bottom:18px"><div class="panel-body report-filters"><label>Du<input type="date" id="report-from" value="${reportFrom}"></label><label>Au<input type="date" id="report-to" value="${reportTo}"></label>${action("report-load", "Appliquer", "check")}</div></div><div id="finance-results">${
+    return `<section class="cash-entry panel"><div class="cash-entry-copy"><span class="eyebrow">DÉPENSES & SORTIES DE CAISSE</span><h2>Dépenses</h2></div><div class="cash-entry-actions">${action("expense-purchase", "Achat de marchandises", "box", "", "primary")}${action("expense", "Autre dépense", "plus", "", "soft")}</div></section><div class="toolbar finance-toolbar">${action("export-finance", "Exporter CSV", "down")}</div><div class="panel" style="margin-bottom:18px"><div class="panel-body report-filters"><label>Du<input type="date" id="report-from" value="${reportFrom}"></label><label>Au<input type="date" id="report-to" value="${reportTo}"></label>${action("report-load", "Appliquer", "check")}</div></div><div id="finance-results">${
       reportData
         ? financeResults()
         : expenseHistory(
@@ -785,60 +884,11 @@ const views = {
     }</div>`;
   },
   settings() {
-    return `<div class="settings-sections"><section class="panel"><h2>La boutique</h2><div class="panel-body"><form id="settings-form" class="form">${field("Nom", "shop", db.settings.shop, "text", 'required maxlength="200"')}${field("Téléphone", "phone", db.settings.phone, "tel")}${field("Adresse", "address", db.settings.address)}<div class="modal-error" role="alert"></div><button class="btn primary" type="submit">Enregistrer</button></form></div></section><section class="panel"><h2>Équipe & autorisations</h2><div class="panel-body">${db.profiles.map((u) => `<div class="user-row"><div><strong>${esc(u.name)}</strong><small>${esc(u.email || "")}</small><small>${esc(roles[u.role])} · ${u.active ? "Actif" : "Désactivé"}</small></div>${u.id !== db.me.id ? action("edit-profile", "Modifier", "", `data-id="${u.id}"`) : badge("Vous")}</div>`).join("")}<div style="margin-top:15px">${action("create-team-user", "Créer un compte", "plus", "", "primary")}${action("new-profile", "Compte existant", "users", "", "soft")}</div><p class="form-hint" style="margin-top:12px">Créez ici un administrateur, gestionnaire ou vendeur avec son e-mail et un mot de passe initial. Les comptes sont prêts à se connecter, sans invitation e-mail. Seul un administrateur actif peut les créer.</p></div></section><section class="panel"><h2>Données & sauvegardes</h2><div class="panel-body form"><p class="help-text">Export complet des données métier, sans mots de passe. L’import initial accepte la sauvegarde de l’ancien HTML et exige une base vide.</p>${action("backup", "Exporter la sauvegarde", "down")}${action("import", "Importer l’ancienne sauvegarde", "up")}<p class="form-hint">La sauvegarde de cette version est un export d’archive. Elle ne remplace pas les sauvegardes PostgreSQL et ne se réimporte pas avec l’import historique.</p></div></section><section class="panel"><h2>Règles de fonctionnement</h2><div class="panel-body help-text"><p><strong>Stock :</strong> physique − réservé = disponible. Une commande non livrée réserve les produits.</p><p><strong>Réceptions :</strong> enregistrent le stock. Le paiement fournisseur se saisit séparément dans les dépenses.</p><p><strong>Annulation :</strong> retour total d’articles revendables et remboursement des sommes reçues. Pour les articles défectueux, enregistrez ensuite une sortie motivée.</p><p><strong>Connexion :</strong> aucune vente hors ligne. Mises à jour en direct par SSE. Les saisies ouvertes sont conservées.</p></div></section></div>`;
+    return `<div class="settings-sections"><section class="panel"><h2>La boutique</h2><div class="panel-body"><form id="settings-form" class="form">${field("Nom", "shop", db.settings.shop, "text", 'required maxlength="200"')}${field("Téléphone", "phone", db.settings.phone, "tel")}${field("Adresse", "address", db.settings.address)}<div class="modal-error" role="alert"></div><button class="btn primary" type="submit">Enregistrer</button></form></div></section><section class="panel"><h2>Équipe & autorisations</h2><div class="panel-body">${db.profiles.map((u) => `<div class="user-row"><div><strong>${esc(u.name)}</strong><small>${esc(u.email || "")}</small><small>${esc(roles[u.role])} · ${u.active ? "Actif" : "Désactivé"}</small></div>${u.id !== db.me.id ? action("edit-profile", "Modifier", "", `data-id="${u.id}"`) : badge("Vous")}</div>`).join("")}<div style="margin-top:15px">${action("create-team-user", "Créer un compte", "plus", "", "primary")}${action("new-profile", "Compte existant", "users", "", "soft")}</div></div></section><section class="panel"><h2>Données & sauvegardes</h2><div class="panel-body form">${action("backup", "Exporter la sauvegarde", "down")}${action("import", "Importer l’ancienne sauvegarde", "up")}</div></section></div>`;
   },
-  audit() {
-    const modules = [
-      [
-        "Stock & produits",
-        "Opérationnel",
-        "Entrées, sorties, réservations, comptage par produit et historique.",
-      ],
-      [
-        "Ventes & paiements",
-        "Opérationnel",
-        "Acomptes, remises admin, livraison et remboursement total.",
-      ],
-      [
-        "Équipe & administrateurs",
-        "Ajouté dans cette version",
-        "Création par e-mail, mot de passe initial, rôles et désactivation.",
-      ],
-      [
-        "Caisse & marge",
-        "Partiel",
-        "Flux et marge brute présents; ouverture/clôture de caisse absentes.",
-      ],
-      [
-        "Fournisseurs & achats",
-        "Partiel",
-        "Contacts et entrées présents; commandes fournisseur et réceptions partielles à ajouter.",
-      ],
-      [
-        "Inventaires",
-        "Partiel",
-        "Comptage unitaire présent; sessions multi-produits et validation à ajouter.",
-      ],
-      [
-        "Retours & garantie",
-        "À ajouter",
-        "Retours partiels, avoirs, quarantaine et suivi SAV.",
-      ],
-      [
-        "Sauvegarde",
-        "Partiel",
-        "Export JSON et CSV; restauration de la version actuelle à ajouter.",
-      ],
-      [
-        "Impressions",
-        "Partiel",
-        "Factures A5 professionnelles et sauvegarde PDF via navigateur; contrôle réel sur imprimante à effectuer.",
-      ],
-    ];
-    return `<section class="audit-intro panel"><div class="panel-body"><span class="eyebrow">AUDIT DE CODE · VERSION 1.6</span><h2>Un stock fiable, une utilisation plus simple.</h2><p>Cette synthèse distingue les fonctions présentes des évolutions nécessaires. Revue du code, des calculs SQL et de l’accessibilité. La connexion a été inspectée visuellement; les pages protégées restent à vérifier avec une session autorisée. Aucune suite de tests fonctionnels n’a été exécutée.</p></div></section><div class="audit-grid">${modules.map(([title, status, detail]) => `<article class="panel audit-module"><h3>${esc(title)}</h3>${badge(status, status === "Opérationnel" ? "" : status === "À ajouter" ? "warn" : "neutral")}<p>${esc(detail)}</p></article>`).join("")}</div><section class="panel"><div class="panel-title"><h2>Priorités recommandées</h2></div><div class="panel-body help-text"><p><strong>P1 :</strong> ouverture/clôture de caisse, retours partiels, inventaires groupés, restauration des sauvegardes et configuration SMTP.</p><p><strong>P2 :</strong> commandes fournisseur, réception partielle, emplacements détaillés, exports XLSX et marge nette avec charges.</p><p><strong>P3 :</strong> multi-boutiques, transferts, SAV/garanties, scan caméra et travail hors connexion avec gestion des conflits.</p><p>Le rapport complet est conservé dans le dépôt GitHub : AUDIT_FONCTIONNEL.md.</p></div></section>`;
-  },
+  profits: () => profitsView(),
   account() {
-    return `<section class="panel" style="max-width:540px"><div class="panel-body form"><h2>${esc(db.me.name)}</h2><p class="muted">${esc(session.user.email)} · ${esc(roles[db.me.role])}</p><form id="password-form" class="form">${field("Mot de passe actuel", "current", "", "password", 'required autocomplete="current-password"')}${field("Nouveau mot de passe", "password", "", "password", 'required minlength="10" autocomplete="new-password"')}${field("Confirmer le nouveau mot de passe", "confirm", "", "password", 'required minlength="10" autocomplete="new-password"')}<div class="modal-error" role="alert"></div><button class="btn primary" type="submit">Changer le mot de passe</button></form>${action("logout", "Se déconnecter", "logout", "", "danger")}<p class="form-hint">ATOM Store 1.6 · Les dates suivent le fuseau horaire de Madagascar.</p></div></section>`;
+    return `<section class="panel" style="max-width:540px"><div class="panel-body form"><h2>${esc(db.me.name)}</h2><p class="muted">${esc(session.user.email)} · ${esc(roles[db.me.role])}</p><form id="password-form" class="form">${field("Mot de passe actuel", "current", "", "password", 'required autocomplete="current-password"')}${field("Nouveau mot de passe", "password", "", "password", 'required minlength="10" autocomplete="new-password"')}${field("Confirmer le nouveau mot de passe", "confirm", "", "password", 'required minlength="10" autocomplete="new-password"')}<div class="modal-error" role="alert"></div><button class="btn primary" type="submit">Changer le mot de passe</button></form>${action("logout", "Se déconnecter", "logout", "", "danger")}</div></section>`;
   },
 };
 function productResults() {
@@ -890,7 +940,7 @@ function orderResults() {
   if (salesError) return `<div class="notice error" role="alert">${esc(salesError)}</div>`;
   if (!salesData) return '<div class="empty" role="status">Chargement des ventes…</div>';
   const list = salesData.orders;
-  return `<div class="sales-summary">${kpi('Factures',number(salesData.count))}${kpi('Montant hors annulations',money(salesData.active_total))}${kpi('Reçu net',money(salesData.paid))}${kpi('Reste à encaisser',money(salesData.due))}</div><div class="sales-caption">${number(salesData.count)} vente(s) · Recherche sur tout l’historique · Dates de création des ventes</div>` +
+  return `<div class="sales-summary">${kpi('Factures',number(salesData.count))}${kpi('Montant hors annulations',money(salesData.active_total))}${kpi('Reçu net',money(salesData.paid))}${kpi('Reste à encaisser',money(salesData.due))}</div><div class="sales-caption">${number(salesData.count)} vente(s)</div>` +
     (list.length ? `<div class="sales-list">${list.map(o => `<article class="order-card"><div class="card-heading"><div><strong>${esc(no(o))} · ${esc(o.client)}</strong><small>${date(o.created_at)} · ${esc(o.actor_name)}</small></div><span class="amount">${money(o.total)}</span></div><div class="card-tags">${badge(o.fulfillment === 'cancelled' ? 'Annulée' : o.fulfillment === 'delivered' ? 'Livrée' : 'À livrer',o.fulfillment === 'cancelled' ? 'bad' : o.fulfillment === 'reserved' ? 'warn' : '')}${o.fulfillment !== 'cancelled' ? badge(Number(o.paid) >= Number(o.total) ? 'Payée' : Number(o.paid)>0 ? 'Acompte reçu' : 'À encaisser',Number(o.paid)<Number(o.total)?'warn':'') : ''}${o.legacy?badge('Historique','neutral'):''}</div><div class="card-footer"><span class="muted">${o.fulfillment !== 'cancelled' ? 'Reste : '+money(Math.max(0,o.total-o.paid)) : 'Vente annulée'}</span><div class="sales-card-actions">${action('order-detail','Détails','arrow',`data-id="${esc(o.id)}"`)}${action('invoice','Facture A5','print',`data-id="${esc(o.id)}"`,'primary')}</div></div></article>`).join('')}</div>` : empty('Aucune vente ne correspond à ces filtres.','orders')) + pager('orders',salesData.count,orderOffset);
 }
 
@@ -906,7 +956,7 @@ function movementResults() {
       ? list
           .map(
             (m) =>
-              `<article class="movement-card"><div class="card-heading"><div><strong>${esc(m.product_name)}</strong><small>${date(m.created_at)} · ${esc(m.actor_name)}</small></div>${badge((m.delta > 0 ? "+" : "") + m.delta, m.delta < 0 ? "bad" : m.delta === 0 ? "neutral" : "")}</div><div class="card-tags">${badge(kinds[m.kind] || m.kind, "neutral")}<span class="muted">${m.stock_before} → ${m.stock_after}</span></div><p class="muted">${esc(m.reason)}</p>${m.reference || m.supplier ? `<p class="form-hint" style="margin-top:6px">${esc(m.supplier)} ${esc(m.reference)}</p>` : ""}</article>`,
+              `<article class="movement-card"><div class="card-heading"><div><strong>${esc(m.product_name)}</strong><small>${date(m.created_at)} · ${esc(m.actor_name)}</small></div>${badge((m.delta > 0 ? "+" : "") + m.delta, m.delta < 0 ? "bad" : m.delta === 0 ? "neutral" : "")}</div><div class="card-tags">${badge(kinds[m.kind] || m.kind, "neutral")}<span class="muted">${m.stock_before} → ${m.stock_after}</span></div><p class="muted">${esc(m.reason)}</p>${m.reference || m.supplier ? `<p class="record-meta" style="margin-top:6px">${esc(m.supplier)} ${esc(m.reference)}</p>` : ""}</article>`,
           )
           .join("")
       : empty("Aucun mouvement sur cette page.", "history")) +
@@ -921,7 +971,7 @@ function productDetail(id) {
   if (!p) return;
   openModal(
     p.name,
-    `<div class="muted">${esc(p.category)} ${p.sku ? "· " + esc(p.sku) : ""}</div><div class="detail-facts"><div><small>Physique</small><strong>${p.qty}</strong></div><div><small>Réservé</small><strong>${p.reserved}</strong></div><div><small>Disponible</small><strong>${p.qty - p.reserved}</strong></div></div><div class="list-row" style="padding-left:0;padding-right:0"><span class="muted">Prix de vente</span><strong>${money(p.sell)}</strong></div>${admin() ? `<div class="list-row" style="padding-left:0;padding-right:0"><span class="muted">Coût moyen</span><strong>${money(p.buy)}</strong></div>` : ""}<p class="help-text" style="margin:14px 0">Emplacement : ${esc(p.location || "Non défini")}<br>N° série : ${esc(p.serial || "Non défini")}<br>Alerte à ${p.minimum} unité(s).</p>${stocker() && p.active ? `<div class="detail-actions">${action("stock", "Entrée", "down", `data-id="${esc(id)}" data-kind="receipt"`, "primary")}${action("stock", "Sortie", "up", `data-id="${esc(id)}" data-kind="out"`)}${action("stock", "Compter", "count", `data-id="${esc(id)}" data-kind="inventory"`)}</div>` : ""}${admin() ? `<div class="detail-actions">${action("edit-product", "Modifier", "settings", `data-id="${esc(id)}"`)}${action("archive", p.active ? "Archiver" : "Réactiver", "", `data-id="${esc(id)}"`)}</div>` : ""}`,
+    `<div class="muted">${esc(p.category)} ${p.sku ? "· " + esc(p.sku) : ""}</div><div class="detail-facts"><div><small>Physique</small><strong>${p.qty}</strong></div><div><small>Réservé</small><strong>${p.reserved}</strong></div><div><small>Disponible</small><strong>${p.qty - p.reserved}</strong></div></div><div class="list-row" style="padding-left:0;padding-right:0"><span class="muted">Prix de vente</span><strong>${money(p.sell)}</strong></div>${admin() ? `<div class="list-row" style="padding-left:0;padding-right:0"><span class="muted">Coût moyen</span><strong>${money(p.buy)}</strong></div>` : ""}<p class="record-meta" style="margin:14px 0">Emplacement : ${esc(p.location || "Non défini")}<br>N° série : ${esc(p.serial || "Non défini")}<br>Alerte à ${p.minimum} unité(s).</p>${stocker() && p.active ? `<div class="detail-actions">${action("stock", "Entrée", "down", `data-id="${esc(id)}" data-kind="receipt"`, "primary")}${action("stock", "Sortie", "up", `data-id="${esc(id)}" data-kind="out"`)}${action("stock", "Compter", "count", `data-id="${esc(id)}" data-kind="inventory"`)}</div>` : ""}${admin() ? `<div class="detail-actions">${action("edit-product", "Modifier", "settings", `data-id="${esc(id)}"`)}${action("archive", p.active ? "Archiver" : "Réactiver", "", `data-id="${esc(id)}"`)}</div>` : ""}`,
   );
 }
 function productForm(id) {
@@ -940,7 +990,7 @@ function productForm(id) {
     id ? "Modifier le produit" : "Nouveau produit",
     form(
       "product-form",
-      `<input type="hidden" name="id" value="${esc(id || "")}"><input type="hidden" name="version" value="${p.version || 1}"><input type="hidden" name="photo" value="${esc(p.photo)}">${field("Nom du produit", "name", p.name, "text", 'required maxlength="200"')}<div class="form-row">${field("Référence / code-barres", "sku", p.sku, "text", 'maxlength="100"')}${field("Catégorie", "category", p.category, "text", 'list="categories" maxlength="100"')}</div><datalist id="categories">${[...new Set(db.products.map((x) => x.category).filter(Boolean))].map((c) => `<option value="${esc(c)}"></option>`).join("")}</datalist><div class="form-row">${field("Coût d’achat / moyen (Ar)", "buy", p.buy, "number", 'min="0" max="999999999" step="0.01" required')}${field("Prix de vente (Ar)", "sell", p.sell, "number", 'min="0" max="999999999" step="0.01" required')}</div><div class="form-row">${field("Emplacement", "location", p.location)}${field("Seuil d’alerte", "minimum", p.minimum, "number", 'min="0" max="100000000" step="1" required')}</div>${field("N° série (facultatif)", "serial", p.serial)}<label>Photo<input name="image" type="file" accept="image/jpeg,image/png,image/webp"></label>${p.photo ? '<label class="check"><input type="checkbox" name="remove_photo">Retirer la photo actuelle</label>' : ""}<p class="form-hint">${id ? "Le coût moyen peut être corrigé ici par un administrateur. Les réceptions recalculent automatiquement ce coût." : "Le stock démarre à zéro. Utilisez ensuite « Entrée » pour enregistrer une réception."}</p>`,
+      `<input type="hidden" name="id" value="${esc(id || "")}"><input type="hidden" name="version" value="${p.version || 1}"><input type="hidden" name="photo" value="${esc(p.photo)}">${field("Nom du produit", "name", p.name, "text", 'required maxlength="200"')}<div class="form-row">${field("Référence / code-barres", "sku", p.sku, "text", 'maxlength="100"')}${field("Catégorie", "category", p.category, "text", 'list="categories" maxlength="100"')}</div><datalist id="categories">${[...new Set(db.products.map((x) => x.category).filter(Boolean))].map((c) => `<option value="${esc(c)}"></option>`).join("")}</datalist><div class="form-row">${field("Coût d’achat / moyen (Ar)", "buy", p.buy, "number", 'min="0" max="999999999" step="0.01" required')}${field("Prix de vente (Ar)", "sell", p.sell, "number", 'min="0" max="999999999" step="0.01" required')}</div><div class="form-row">${field("Emplacement", "location", p.location)}${field("Seuil d’alerte", "minimum", p.minimum, "number", 'min="0" max="100000000" step="1" required')}</div>${field("N° série (facultatif)", "serial", p.serial)}<label>Photo<input name="image" type="file" accept="image/jpeg,image/png,image/webp"></label>${p.photo ? '<label class="check"><input type="checkbox" name="remove_photo">Retirer la photo actuelle</label>' : ""}`,
     ),
   );
 }
@@ -973,7 +1023,7 @@ function stockForm(id, kind = "receipt") {
                 "",
               )}</datalist>${admin() ? field("Coût unitaire reçu (Ar)", "unit_cost", p?.buy ?? "", "number", 'min="0" max="999999999" step="0.01" placeholder="Coût actuel si vide"') : ""}${field("Bon / référence fournisseur", "reference")}`
           : field("Référence du document (facultatif)", "reference")
-      }${field("Motif obligatoire", "reason", kind === "receipt" ? "Réception fournisseur" : kind === "inventory" ? "Inventaire physique" : "", "text", 'required minlength="3" maxlength="300"')}<p class="form-hint">${kind === "receipt" ? "Vous pouvez saisir un nouveau fournisseur directement. Cette entrée ne crée pas une dépense automatique." : kind === "inventory" ? "Le comptage inclut les produits réservés encore présents physiquement. Un stock modifié depuis l’ouverture du formulaire bloque la validation." : "Les produits réservés à une commande ne peuvent pas être sortis ici."}</p>`,
+      }${field("Motif obligatoire", "reason", kind === "receipt" ? "Réception fournisseur" : kind === "inventory" ? "Inventaire physique" : "", "text", 'required minlength="3" maxlength="300"')}`,
       "Valider le mouvement",
     ),
   );
@@ -989,7 +1039,7 @@ function saleForm() {
         .map((c) => `<option value="${esc(c.name)}"></option>`)
         .join(
           "",
-        )}</datalist>${field("Adresse / livraison", "address")}<label>Rechercher un produit<input id="sale-search" type="search" placeholder="Nom ou référence…"></label><label>Produit<select id="sale-product"><option value="">Choisir…</option>${saleOptions()}</select></label>${action("cart-add", "Ajouter au panier", "plus", "", "soft")}<div id="cart"></div><div class="form-row">${field("Frais de livraison (Ar)", "delivery", 0, "number", 'min="0" max="999999999" step="0.01"')}${admin() ? field("Remise", "discount", 0, "number", 'min="0" max="999999999" step="0.01"') : '<input type="hidden" name="discount" value="0">'}</div>${admin() ? `<label>Type de remise<select name="discount_type"><option value="fixed">Montant en Ar</option><option value="percent">Pourcentage (%)</option></select></label>` : '<input type="hidden" name="discount_type" value="fixed">'}<div id="sale-totals" class="totals"></div><label class="check"><input name="delivered" type="checkbox" checked>Produits remis au client / livraison effectuée</label><p class="form-hint">Décochez pour réserver le stock sans sortie physique.</p>${field("Paiement reçu maintenant (Ar)", "paid", 0, "number", 'min="0" max="999999999" step="0.01" required')}${action("pay-full", "Régler le total", "check", "", "soft")}<div class="form-row"><label>Mode de paiement<select name="mode">${options(PAY, "Espèces")}</select></label>${field("Référence transaction", "reference")}</div>${field("Note (facultatif)", "note", "", "text", 'maxlength="500"')}`,
+        )}</datalist>${field("Adresse / livraison", "address")}<label>Rechercher un produit<input id="sale-search" type="search" placeholder="Nom ou référence…"></label><label>Produit<select id="sale-product"><option value="">Choisir…</option>${saleOptions()}</select></label>${action("cart-add", "Ajouter au panier", "plus", "", "soft")}<div id="cart"></div><div class="form-row">${field("Frais de livraison (Ar)", "delivery", 0, "number", 'min="0" max="999999999" step="0.01"')}${admin() ? field("Remise", "discount", 0, "number", 'min="0" max="999999999" step="0.01"') : '<input type="hidden" name="discount" value="0">'}</div>${admin() ? `<label>Type de remise<select name="discount_type"><option value="fixed">Montant en Ar</option><option value="percent">Pourcentage (%)</option></select></label>` : '<input type="hidden" name="discount_type" value="fixed">'}<div id="sale-totals" class="totals"></div><label class="check"><input name="delivered" type="checkbox" checked>Produits remis au client / livraison effectuée</label>${field("Paiement reçu maintenant (Ar)", "paid", 0, "number", 'min="0" max="999999999" step="0.01" required')}${action("pay-full", "Régler le total", "check", "", "soft")}<div class="form-row"><label>Mode de paiement<select name="mode">${options(PAY, "Espèces")}</select></label>${field("Référence transaction", "reference")}</div>${field("Note (facultatif)", "note", "", "text", 'maxlength="500"')}`,
       "Enregistrer la vente",
     ),
   );
@@ -1077,7 +1127,7 @@ function invoiceHtml(o) {
 function showInvoice(id) {
   const o = getO(id);
   if (!o) throw new Error('Vente introuvable.');
-  openModal('Facture '+no(o), `<div class="invoice-preview">${invoiceHtml(o)}</div><div class="print-options">${action('print','Imprimer / PDF A5','print',`data-id="${esc(id)}"`,'primary')}<p class="form-hint">Format A5 portrait. Pour un PDF, choisissez « Enregistrer au format PDF » dans la fenêtre d’impression.</p></div>`);
+  openModal('Facture '+no(o), `<div class="invoice-preview">${invoiceHtml(o)}</div><div class="print-options">${action('print','Imprimer / PDF A5','print',`data-id="${esc(id)}"`,'primary')}</div>`);
 }
 
 function financeResults() {
@@ -1085,7 +1135,7 @@ function financeResults() {
   const { sales, incoming: receipts, outgoing: spent, balances } = d;
   const expenses = d.expenses.filter(e => dayOf(e.created_at) >= d.from && dayOf(e.created_at) <= d.to);
   const corrections = d.expenses.filter(e => e.voided && e.voided_at && dayOf(e.voided_at) >= d.from && dayOf(e.voided_at) <= d.to);
-  return `<div class="kpis">${kpi("Ventes nettes livrées", money(sales), "Remises et retours déduits", true)}${kpi("Marge brute", money(d.margin), "Ventes − coût des produits")}${kpi("Encaissements nets", money(receipts), "Inclut acomptes et frais livraison")}${kpi("Décaissements nets", money(spent), "Dépenses − corrections")}</div><div class="notice" style="margin-top:18px">Les dépenses diminuent le flux de caisse du moyen de paiement choisi. La marge brute n’est pas le bénéfice net; les flux sont calculés sans solde d’ouverture.</div><section class="panel"><div class="panel-title"><h2>Flux par moyen de paiement</h2></div><div class="table-wrap"><table><thead><tr><th scope="col">Moyen</th><th scope="col" class="right">Entrées nettes</th><th scope="col" class="right">Dépenses</th><th scope="col" class="right">Flux net</th></tr></thead><tbody>${balances.map((b) => `<tr><td>${esc(b.mode)}</td><td class="right">${money(b.in)}</td><td class="right">${money(b.out)}</td><td class="right">${money(b.net)}</td></tr>`).join("")}</tbody></table></div></section>${expenseHistory(expenses, "Dépenses de la période")}${corrections.length ? `<section class="panel"><div class="panel-title"><h2>Corrections de la période</h2></div><div class="panel-body">${corrections.map(e => `<div class="list-row"><div><strong>${esc(e.label)}</strong><small>${date(e.voided_at)} · ${esc(e.mode)}</small></div><strong>+ ${money(e.amount)}</strong></div>`).join("")}</div></section>` : ""}`;
+  return `<div class="kpis">${kpi("Ventes nettes livrées", money(sales), "Remises et retours déduits", true)}${kpi("Marge brute", money(d.margin), "Ventes − coût des produits")}${kpi("Encaissements nets", money(receipts), "Inclut acomptes et frais livraison")}${kpi("Décaissements nets", money(spent), "Dépenses − corrections")}</div><section class="panel"><div class="panel-title"><h2>Flux par moyen de paiement</h2></div><div class="table-wrap"><table><thead><tr><th scope="col">Moyen</th><th scope="col" class="right">Entrées nettes</th><th scope="col" class="right">Dépenses</th><th scope="col" class="right">Flux net</th></tr></thead><tbody>${balances.map((b) => `<tr><td>${esc(b.mode)}</td><td class="right">${money(b.in)}</td><td class="right">${money(b.out)}</td><td class="right">${money(b.net)}</td></tr>`).join("")}</tbody></table></div></section>${expenseHistory(expenses, "Dépenses de la période")}${corrections.length ? `<section class="panel"><div class="panel-title"><h2>Corrections de la période</h2></div><div class="panel-body">${corrections.map(e => `<div class="list-row"><div><strong>${esc(e.label)}</strong><small>${date(e.voided_at)} · ${esc(e.mode)}</small></div><strong>+ ${money(e.amount)}</strong></div>`).join("")}</div></section>` : ""}`;
 }
 async function expenseSaved() {
   if (page === "finance") {
@@ -1111,7 +1161,7 @@ function expenseForm(purchase = false) {
         .map((c) => `<option value="${esc(c.name)}"></option>`)
         .join(
           "",
-        )}</datalist>${field("Référence / numéro de reçu (facultatif)", "reference", "", "text", 'maxlength="100"')}<label>Note (facultatif)<textarea name="note" maxlength="1000" rows="3" placeholder="Détails de l’achat ou de la dépense…"></textarea></label><div class="expense-help" id="expense-help">${expenseHelp(purchase ? "Achat de marchandises" : "Autre")}</div>`,
+        )}</datalist>${field("Référence / numéro de reçu (facultatif)", "reference", "", "text", 'maxlength="100"')}<label>Note (facultatif)<textarea name="note" maxlength="1000" rows="3" placeholder="Détails de l’achat ou de la dépense…"></textarea></label>`,
       "Enregistrer la dépense",
     ),
   );
@@ -1160,7 +1210,7 @@ function teamUserForm() {
         )
         .join(
           "",
-        )}</select></label>${field(draft ? "Mot de passe initial de la tentative précédente" : "Mot de passe initial", "password", "", "password", 'required minlength="12" maxlength="128" autocomplete="new-password"')}${field("Confirmer le mot de passe", "confirm", "", "password", 'required minlength="12" maxlength="128" autocomplete="new-password"')}<p class="form-hint">12 caractères minimum avec majuscule, minuscule et chiffre. Le compte est créé directement par l’administrateur, sans e-mail de confirmation. Communiquez le mot de passe par votre canal habituel; il n’est pas conservé dans l’application.</p><label class="check"><input name="checked_email" type="checkbox" required>J’ai vérifié l’adresse et les droits à attribuer à cette personne.</label><div class="role-description" id="team-role-help">${roleHelp(draft?.role || "admin")}</div>${draft ? '<div class="notice">Une création précédente attend confirmation. Réutilisez les mêmes informations et le mot de passe initial pour reprendre.</div>' : ""}`,
+        )}</select></label>${field(draft ? "Mot de passe initial de la tentative précédente" : "Mot de passe initial", "password", "", "password", 'required minlength="12" maxlength="128" autocomplete="new-password"')}${field("Confirmer le mot de passe", "confirm", "", "password", 'required minlength="12" maxlength="128" autocomplete="new-password"')}<label class="check"><input name="checked_email" type="checkbox" required>J’ai vérifié l’adresse et les droits à attribuer à cette personne.</label>${draft ? '<div class="notice">Une création précédente attend confirmation. Réutilisez les mêmes informations et le mot de passe initial pour reprendre.</div>' : ""}`,
       "Créer le compte",
     ),
   );
@@ -1271,7 +1321,7 @@ function profileForm(id) {
         )
         .join(
           "",
-        )}</select></label><label class="check"><input type="checkbox" name="active" ${u.active ? "checked" : ""}>Compte autorisé</label><p class="form-hint">Administrateur : finances et configuration. Gestionnaire : entrées, sorties, inventaires et ventes. Vendeur : catalogue, ventes et paiements. Prix d’achat et marges réservés à l’administrateur.</p>`,
+        )}</select></label><label class="check"><input type="checkbox" name="active" ${u.active ? "checked" : ""}>Compte autorisé</label>`,
     ),
   );
 }
@@ -1332,6 +1382,9 @@ async function resizePhoto(file) {
   return c.toDataURL("image/jpeg", 0.72);
 }
 const clickActions = {
+  'profit-load': () => loadProfit(),
+  'export-profits': () => exportProfits(),
+  'profit-expand'() { profitExpanded=!profitExpanded; $('#profit-product-results').innerHTML=profitProductRows(); },
   'toggle-theme'() {
     const dark = document.documentElement.dataset.theme !== 'dark';
     const theme = dark ? 'dark' : 'light';
@@ -1392,7 +1445,7 @@ const clickActions = {
       "Activer mon accès administrateur",
       form(
         "owner-activation",
-        `${field("E-mail administrateur", "email", "contact.velorasolution@gmail.com", "email", 'required readonly autocomplete="username"')}${field("Choisissez votre mot de passe", "password", "", "password", 'required minlength="10" autocomplete="new-password"')}${field("Confirmez le mot de passe", "confirm", "", "password", 'required minlength="10" autocomplete="new-password"')}<p class="form-hint">Vous recevrez un e-mail de confirmation Supabase. Confirmez votre adresse, puis revenez sur ATOM Store pour vous connecter. Seule l’adresse administrateur réservée peut activer ce premier accès.</p>`,
+        `${field("E-mail administrateur", "email", "contact.velorasolution@gmail.com", "email", 'required readonly autocomplete="username"')}${field("Choisissez votre mot de passe", "password", "", "password", 'required minlength="10" autocomplete="new-password"')}${field("Confirmez le mot de passe", "confirm", "", "password", 'required minlength="10" autocomplete="new-password"')}`,
         "Créer mon accès",
       ),
     );
@@ -1409,12 +1462,6 @@ const clickActions = {
       `<div class="alert-list">${low.length ? low.map((p) => `<div class="list-row"><div><strong>${esc(p.name)}</strong><small>Seuil : ${p.minimum} · Disponible : ${p.qty - p.reserved}</small></div>${action("product-detail", "Voir", "arrow", `data-id="${esc(p.id)}"`)}</div>`).join("") : empty("Aucune alerte de stock.")}</div>`,
     );
   },
-  help() {
-    openModal(
-      "Aide & raccourcis",
-      `<div class="help-text"><p><strong>Recevoir :</strong> Accueil → Recevoir du stock.</p><p><strong>Vendre :</strong> bouton Vendre de la barre inférieure ou Nouvelle vente.</p><p><strong>Compter :</strong> Accueil → Compter le stock.</p><p><strong>Alertes :</strong> cloche en haut de l’écran.</p><p>Les graphiques utilisent les données de la boutique, sans chiffres de démonstration. Le graphique mensuel utilise la date de création et le statut actuel des commandes; le rapport financier utilise les dates de livraison et de paiement.</p></div>`,
-    );
-  },
   close: () => closeModal(),
   async nav(b) {
     clearTimeout(salesTimer);
@@ -1422,6 +1469,8 @@ const clickActions = {
     const next = b.dataset.page;
     if (!navigation.some((n) => n[0] === next && navAllowed(n))) return;
     page = next;
+    if (next === "profits") { profitData=null; profitError=""; }
+    if (next === "dashboard" && profitPeriod === "custom") { profitPeriod="month"; profitData=null; }
     query = "";
     filter = "all";
     if (next === "orders") {
@@ -1432,7 +1481,7 @@ const clickActions = {
     }
     if (next === "movements") movementOffset = 0;
     render();
-    window.scrollTo(0, 0);
+    scrollPageTop();
     await refresh();
     $("#main-content")?.focus({ preventScroll: true });
     if (next === "finance" && db && page === "finance") {
@@ -1467,7 +1516,7 @@ const clickActions = {
         .filter(navAllowed)
         .filter((n) => !["dashboard", "products", "orders"].includes(n[0]))
         .map((n) => action("more-nav", n[1], n[2], `data-page="${n[0]}"`))
-        .join("")}${action("help", "Aide & raccourcis", "count")}</div>`,
+        .join("")}</div>`,
     );
   },
   async "more-nav"(b) {
@@ -1485,7 +1534,7 @@ const clickActions = {
       p.active ? "Archiver le produit" : "Réactiver le produit",
       form(
         "archive-form",
-        `<input type="hidden" name="id" value="${esc(p.id)}"><p class="help-text">${esc(p.name)}<br>L’historique sera conservé. Le stock doit être nul pour modifier l’archivage.</p>`,
+        `<input type="hidden" name="id" value="${esc(p.id)}"><p class="record-meta">${esc(p.name)}</p>`,
         "Confirmer",
       ),
     );
@@ -1518,7 +1567,7 @@ const clickActions = {
       "Confirmer la livraison",
       form(
         "deliver-form",
-        `<input type="hidden" name="id" value="${esc(o.id)}"><p class="help-text">Confirmez que les produits de ${esc(no(o))} ont été remis au client. Les unités réservées sortiront du stock physique.</p>`,
+        `<input type="hidden" name="id" value="${esc(o.id)}"><p class="record-meta">${esc(no(o))} · ${esc(o.client)}</p>`,
         "Produits livrés",
       ),
     );
@@ -1538,11 +1587,11 @@ const clickActions = {
 
   async paginate(b) {
     if (b.disabled) return;
-    if (b.dataset.type === "orders") { clearTimeout(salesTimer); orderOffset = Number(b.dataset.offset); await loadSales(); window.scrollTo(0,0); return; }
+    if (b.dataset.type === "orders") { clearTimeout(salesTimer); orderOffset = Number(b.dataset.offset); await loadSales(); scrollPageTop(); return; }
     query = "";
     movementOffset = Number(b.dataset.offset);
     await refresh();
-    window.scrollTo(0, 0);
+    scrollPageTop();
   },
   "new-contact": () => contactForm(),
   expense: () => expenseForm(),
@@ -1553,7 +1602,7 @@ const clickActions = {
       "Annuler une dépense",
       form(
         "void-expense-form",
-        `<input type="hidden" name="id" value="${esc(b.dataset.id)}">${field("Motif de correction", "reason", "", "text", 'required minlength="3" maxlength="300"')}<p class="form-hint">La dépense reste dans l’archive avec son motif d’annulation.</p>`,
+        `<input type="hidden" name="id" value="${esc(b.dataset.id)}">${field("Motif de correction", "reason", "", "text", 'required minlength="3" maxlength="300"')}`,
         "Confirmer",
       ),
     );
@@ -1687,6 +1736,12 @@ const clickActions = {
   },
 };
 const forms = {
+  async 'profit-range'(f) {
+    const from=f.elements.from.value,to=f.elements.to.value;
+    if(!from||!to||from>to) throw new Error('Choisissez une période valide.');
+    profitFrom=from; profitTo=to; profitPeriod='custom'; profitData=null;
+    await loadProfit();
+  },
   async 'sales-filter'(f) {
     clearTimeout(salesTimer);
     const from=f.elements.from.value,to=f.elements.to.value;
@@ -1721,7 +1776,7 @@ const forms = {
     query = f.elements.q.value.trim();
     filter = "all";
     render();
-    window.scrollTo(0, 0);
+    scrollPageTop();
   },
   async login(f) {
     const { error } = await client.auth.signInWithPassword({
@@ -1871,6 +1926,7 @@ document.addEventListener("submit", async (e) => {
 });
 document.addEventListener("input", (e) => {
   const t = e.target;
+  if (t.id === "profit-product-search") { profitSearch=t.value; profitExpanded=false; $("#profit-product-results").innerHTML=profitProductRows(); }
   if (t.id === "search-products") {
     query = t.value;
     $("#products-results").innerHTML = productResults();
@@ -1908,6 +1964,13 @@ document.addEventListener("input", (e) => {
 });
 document.addEventListener("change", (e) => {
   const t = e.target;
+  if (['profit-period','dashboard-profit-period'].includes(t.id)) {
+    profitPeriod=t.value; profitData=null; profitError='';
+    if(page==='profits') $('#view').innerHTML=profitsView();
+    else $('#dashboard-profit').innerHTML=dashboardProfitBody();
+    void loadProfit();
+  }
+  if(t.id==='profit-product-sort') { profitSort=t.value; $('#profit-product-results').innerHTML=profitProductRows(); }
   if (t.id === "stock-filter") {
     filter = t.value;
     $("#products-results").innerHTML = productResults();
@@ -1918,9 +1981,9 @@ document.addEventListener("change", (e) => {
     $("#view").innerHTML = views.dashboard();
   }
   if (t.id === "expense-category")
-    $("#expense-help").textContent = expenseHelp(t.value);
+    $("#expense-help")?.replaceChildren(document.createTextNode(expenseHelp(t.value)));
   if (t.closest("#team-create-form") && t.name === "role")
-    $("#team-role-help").textContent = roleHelp(t.value);
+    $("#team-role-help")?.replaceChildren(document.createTextNode(roleHelp(t.value)));
   if (t.id === "stock-product") {
     const p = getP(t.value),
       f = t.closest("form");
@@ -2054,7 +2117,7 @@ function startEvents() {
 document.addEventListener('input', e => {
   if (['report-from','report-to'].includes(e.target.id)) e.target.dataset.draft = '1';
   const f = e.target.closest('form');
-  if (f && !['global-search','login','sales-filter'].includes(f.id)) dirtyForms.add(f);
+  if (f && !['global-search','login','sales-filter','profit-range'].includes(f.id)) dirtyForms.add(f);
 });
 document.addEventListener('focusout', () => setTimeout(applyEvents, 0));
 modal.addEventListener('close', () => setTimeout(applyEvents, 0));
@@ -2093,6 +2156,7 @@ async function start() {
       db = null;
       pending = null;
       reportData = null;
+      profitData = null; ++profitRequest;
       salesData = null; ++salesRequest; clearTimeout(salesTimer); orderCache.clear();
       cart = [];
       page = "dashboard";

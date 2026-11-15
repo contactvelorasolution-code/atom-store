@@ -1,0 +1,60 @@
+/* Confine desktop scrolling to the application frame, in both appearances. */
+@media screen and (min-width: 761px) {
+  html:has(.layout), body:has(.layout) { height: 100%; overflow: hidden; overscroll-behavior: none; }
+  .layout { position: relative; isolation: isolate; height: calc(100dvh - 48px); min-height: 0; overflow: hidden; overflow: clip; }
+  .layout>.sidebar { position: absolute; inset: 0 auto 0 0; height: 100%; max-height: 100%; overflow-y: auto; overscroll-behavior: contain; }
+  .layout>.workspace { height: 100%; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
+  .workspace>.top { position: sticky; top: 0; z-index: 40; flex-shrink: 0; }
+  .main { min-width: 0; padding-bottom: 24px; }
+}
+@media screen and (min-width: 761px) and (max-width: 1250px) {
+  .layout { height: calc(100dvh - 24px); }
+}
+@media screen and (max-width: 760px) {
+  html, body { max-width: 100%; overflow-x: clip; }
+  .layout { isolation: isolate; min-height: 100dvh; }
+  .workspace { max-width: 100%; overflow-x: clip; }
+  .workspace>.top { position: sticky; top: 0; z-index: 40; }
+  .bottom-nav { z-index: 45; }
+}
+@media screen {
+  html[data-theme=dark] { --paper: #1c251e; --line: #3c4938; --muted: #b5c1af; --text: #ecf2e7; }
+  html[data-theme=dark] body { background: #101611 !important; color: #ecf2e7; }
+  html[data-theme=dark] .layout { background: #141c16; }
+  html[data-theme=dark] .workspace>.top { background: #141c16 !important; border-color: #3c4938; box-shadow: 0 1px 0 #3c4938; }
+  html[data-theme=dark] :is(.layout,#modal:not(:has(.invoice-preview)),.login) :is(input,textarea,select,option,input:read-only) { color: #ecf2e7 !important; background-color: #111a13 !important; border-color: #596b50 !important; }
+  html[data-theme=dark] :is(.layout,#modal:not(:has(.invoice-preview)),.login) :is(input,textarea)::placeholder { color: #b1bda9; opacity: 1; }
+  html[data-theme=dark] :is(.layout,#modal,.login) input:-webkit-autofill,
+  html[data-theme=dark] :is(.layout,#modal,.login) input:-webkit-autofill:focus { -webkit-box-shadow: 0 0 0 1000px #111a13 inset !important; -webkit-text-fill-color: #ecf2e7 !important; caret-color: #ecf2e7; }
+  html[data-theme=dark] :is(.layout,#modal:not(:has(.invoice-preview))) :is(.filter-chips button,.quick button,.period-pill,.live-tag,.product-top>.badge,.cart-line,.detail-facts>div,.list-row,.more-menu,.sale-picker,.sale-product-list,.sale-products,.stock-picker,.contact-list,.totals,.shop-card,.product-meta,.expense-tags>.badge,.expense-tags>span,.table-wrap,.modal-actions,.password-field>button[aria-pressed=true]) { background: #253222 !important; color: #dbe8d0 !important; border-color: #485a3d !important; }
+  html[data-theme=dark] :is(.layout,#modal:not(:has(.invoice-preview))) .filter-chips button.active { background: #3b5131 !important; color: #eef6e8 !important; border-color: #9bbd7a !important; }
+  html[data-theme=dark] :is(.layout,#modal:not(:has(.invoice-preview))) :is(.panel,.order-card,.movement-card,.contact-card,.kpi,.mini-kpi,.product,.sales-filters,.profit-range) { background: #1c251e !important; border-color: #3c4938 !important; }
+  html[data-theme=dark] :is(.layout,#modal:not(:has(.invoice-preview))) :is(.panel-body,.panel-title,.card-heading,.card-footer,.product-info,.expense-row,.expense-history,.settings-sections,.form,.form-row,.detail-actions,.sales-summary,.sales-list) { background-color: transparent; color: #dbe8d0; border-color: #3c4938; }
+  html[data-theme=dark] :is(.layout,#modal:not(:has(.invoice-preview))) :is(tbody,tr,td,th[scope=row]) { background: #1c251e !important; color: #dbe8d0; border-color: #3c4938 !important; }
+  html[data-theme=dark] :is(.layout,#modal:not(:has(.invoice-preview))) :is(thead th,th[scope=col]) { background: #2b3927 !important; color: #e5efde !important; border-color: #4c5d42 !important; }
+  html[data-theme=dark] :is(.layout,#modal:not(:has(.invoice-preview))) :is(.empty,.counter,.amount,.pager,.record-meta,.section-head,.sales-caption,.product-meta span,.expense-row-body,.expense-row-end,.modal-title,.sale-payments,.profit-headline,.profit-dashboard-totals span,.profit-legend,.profit-range label) { color: #b5c1af !important; }
+  html[data-theme=dark] :is(.layout,#modal:not(:has(.invoice-preview))) :is(label,.form-field>label,.check,.product-info strong,.card-heading strong,.section-head h2,.expense-row-end strong,.pager span) { color: #e0ead7 !important; }
+  html[data-theme=dark] :is(.layout,#modal:not(:has(.invoice-preview))) .btn.primary { background: #b7d487 !important; color: #172019 !important; border-color: #b7d487 !important; }
+  html[data-theme=dark] :is(.layout,#modal:not(:has(.invoice-preview))) :is(.gain,.positive) { color: #bddf9d !important; }
+  html[data-theme=dark] :is(.layout,#modal:not(:has(.invoice-preview))) :is(.loss,.negative) { color: #ffb5af !important; }
+  html[data-theme=dark] :is(.layout,#modal:not(:has(.invoice-preview))) .btn.danger { color: #ffb5af !important; border-color: #aa6960 !important; }
+  html[data-theme=dark] :is(.layout,#modal:not(:has(.invoice-preview))) :is(.notice.error,.modal-error:not(:empty)) { background: #422825 !important; color: #ffe0d9 !important; border-color: #a66a60 !important; }
+  html[data-theme=dark] :is(.layout,#modal:not(:has(.invoice-preview))) :is(.badge.bad,.badge.warn) { background: #423820 !important; color: #ffe2a8 !important; border-color: #8b7546 !important; }
+  html[data-theme=dark] :is(.layout,#modal:not(:has(.invoice-preview))) .badge.bad { background: #422825 !important; color: #ffe0d9 !important; border-color: #a66a60 !important; }
+  html[data-theme=dark] .profit-chart text { fill: #b5c1af; }
+  html[data-theme=dark] .profit-chart line { stroke: #3c4938; }
+  html[data-theme=dark] .profit-chart .profit-zero { stroke: #9aaa8b; }
+  html[data-theme=dark] .profit-line-gross { stroke: #b7d487; }
+  html[data-theme=dark] .profit-line-result { stroke: #9fc1f3; }
+  html[data-theme=dark] .profit-point { fill: #9fc1f3; stroke: #1c251e; }
+  html[data-theme=dark] .profit-legend .gross-key { border-top-color: #b7d487; }
+  html[data-theme=dark] .profit-legend .result-key { border-top-color: #9fc1f3; }
+  html[data-theme=dark] .profit-dashboard-totals strong { color: #ecf2e7; }
+  html[data-theme=dark] .table-wrap:focus-visible { outline-color: #a8caff !important; }
+  html[data-theme=dark] dialog::backdrop { background: #020802b8; }
+  html[data-theme=dark] .top-tools .btn:hover { background: #384c2d; }
+}
+@media screen {
+  .studio-chart rect[fill^="url("], .monthly-chart rect { stroke: #5a7043; stroke-width: .8; }
+  html[data-theme=dark] .studio-chart rect[fill^="url("], html[data-theme=dark] .monthly-chart rect { stroke: #c5d4ad; }
+}
