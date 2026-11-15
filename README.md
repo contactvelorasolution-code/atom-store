@@ -87,3 +87,15 @@ Le JSON de sauvegarde contient désormais les chemins des photos Storage. La sau
 Voir `AUDIT_UX_UI.md` pour les corrections, règles de calcul et limites de validation. Pour une installation neuve, appliquer après les scripts existants `supabase/UPDATE_METRICS_SSE.sql`, puis déployer `supabase/functions/events` avec son `deno.json`. Le script nécessite le helper Storage installé par `UPDATE_STORAGE.sql`. Ne pas réexécuter une migration déjà appliquée.
 
 Le frontend Vercel reçoit un flux SSE de l’Edge Supabase; les tokens restent dans les en-têtes. Il n’effectue plus de polling métier et ne présente plus de bouton Actualiser. Toute nouvelle mutation doit incrémenter la révision commune une fois sa transaction validée. Une écriture SQL administrative directe doit également incrémenter cette révision pour avertir les clients.
+
+
+## Version 1.6: mode sombre, ventes et facture A5
+
+- Apparence claire/sombre disponible dès la connexion et dans la barre supérieure; choix mémorisé dans le navigateur. Le libellé « En direct » est supprimé; les erreurs de connexion restent signalées.
+- Ventes remplace Commandes dans le menu: recherche serveur sur tout l’historique (facture, client, téléphone, vendeur), filtres par dates de création et statut, pagination 100 lignes, historique des paiements et facture par vente.
+- Export CSV de tous les résultats filtrés. L’export s’interrompt si la révision métier change pendant la collecte, pour éviter un fichier incohérent.
+- Impression exclusivement A5 portrait (marges 8 mm), document blanc en mode sombre comme en mode clair. La fenêtre d’impression permet l’enregistrement PDF. Une facture longue peut occuper plusieurs pages A5; les lignes ne sont pas coupées et l’en-tête de tableau est répété.
+- Appliquer `supabase/UPDATE_SALES.sql` après les migrations existantes avant de déployer cette interface. Les nouvelles fonctions conservent le modèle d’accès existant: comptes actifs, coûts d’achat réservés aux administrateurs.
+- Aucune nouvelle mention fiscale ou condition de garantie n’est inventée. Les coordonnées et montants utilisent l’instantané de la vente et ses paiements réels.
+
+Compilation uniquement, sans scénarios de vente ni impressions réelles. Le rendu de toutes les pages authentifiées en mode sombre et l’impression sur papier A5 restent à vérifier avec une session et une imprimante autorisées.

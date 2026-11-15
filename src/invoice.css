@@ -1,0 +1,77 @@
+/* A5 document is always white, independently of the application's appearance. */
+#modal:has(.invoice-preview) { width: min(780px,calc(100% - 24px)); max-width: none; }
+.invoice-preview { padding: 16px; background: #e7e9e4; border-radius: 10px; overflow-x: auto; }
+.a5-invoice { width: 100%; max-width: 148mm; margin: 0 auto; min-height: 194mm; padding: 9mm; background: #fff !important; color: #18231c !important; font-size: 12px; line-height: 1.45; border: 1px solid #dce1da; box-shadow: 0 3px 16px #17201910; font-variant-numeric: tabular-nums; }
+.a5-invoice * { color: inherit !important; }
+.a5-invoice .invoice-head { display: flex; justify-content: space-between; align-items: start; gap: 14px; padding: 0 0 18px; border-bottom: 2px solid #263d2a; break-inside: avoid; }
+.invoice-brand { display: flex; gap: 10px; min-width: 0; flex: 1; }
+.invoice-monogram { display: grid; place-items: center; width: 34px; height: 34px; flex: 0 0 34px; border-radius: 7px; border: 1px solid #273f2c; font-size: 22px; font-weight: 700; }
+.a5-invoice h2 { font-size: 19px; line-height: 1.2; letter-spacing: -.025em; margin: 0 0 6px; overflow-wrap: anywhere; }
+.a5-invoice p { margin: 3px 0 0; line-height: 1.45; overflow-wrap: anywhere; }
+.invoice-reference { flex: 0 0 auto; text-align: right; max-width: 45%; }
+.invoice-reference>strong { display: block; font-size: 21px; letter-spacing: -.03em; }
+.invoice-eyebrow { display: block; font-size: 9px; font-weight: 650; letter-spacing: .1em; margin-bottom: 5px; }
+.invoice-state { display: inline-block; margin-top: 9px; font-size: 9px; font-weight: 650; border: 1px solid #667761; border-radius: 4px; padding: 4px 7px; }
+.a5-invoice .invoice-client { padding: 18px 0; display: grid; grid-template-columns: 1.2fr 1fr; gap: 18px; }
+.invoice-client strong { display: block; overflow-wrap: anywhere; }
+.invoice-delivery { text-align: right; }
+.a5-invoice .invoice-lines { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 11px; }
+.a5-invoice .invoice-lines th { background: #eef2eb !important; border-top: 1px solid #bbc6b5; border-bottom: 1px solid #bbc6b5; padding: 9px 6px; font-size: 9px; font-weight: 650; text-transform: uppercase; }
+.invoice-lines th:first-child { width: 42%; text-align: left; }
+.invoice-lines th:nth-child(2) { width: 8%; }
+.invoice-lines th:nth-child(3), .invoice-lines th:nth-child(4) { width: 25%; }
+.a5-invoice .invoice-lines td { padding: 11px 6px; border-bottom: 1px solid #e0e6dc; vertical-align: top; white-space: normal; overflow-wrap: anywhere; }
+.invoice-lines small { display: block; margin-top: 4px; font-size: 9px; font-weight: 400; }
+.a5-invoice .right { text-align: right; }
+.invoice-bottom { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.2fr); gap: 20px; margin-top: 16px; break-inside: avoid; }
+.invoice-payment-info { padding-top: 8px; font-size: 10px; }
+.a5-invoice .invoice-total { margin: 0; max-width: none; gap: 0; font-size: 11px; }
+.a5-invoice .invoice-total>div { display: flex; justify-content: space-between; gap: 10px; padding: 6px 0; }
+.a5-invoice .invoice-total>div>span:last-child, .a5-invoice .invoice-total>div>strong:last-child { text-align: right; }
+.a5-invoice .invoice-total .grand { border-top: 1px solid #71816a; border-bottom: 1px solid #c5cebf; font-size: 15px; margin: 3px 0; }
+.invoice-due { border-top: 1px solid #d0d8cb; margin-top: 3px; }
+.invoice-notes { margin-top: 22px; padding-top: 12px; border-top: 1px solid #d0d8cb; break-inside: avoid; }
+.invoice-note { white-space: pre-wrap; }
+.invoice-cancellation { border: 1px solid #71504b; padding: 10px; margin-top: 18px; font-weight: 600; }
+.invoice-footer { margin-top: 28px; padding-top: 12px; border-top: 1px solid #c5cebf; text-align: center; font-size: 10px; break-inside: avoid; }
+.invoice-footer p { font-weight: 600; margin-bottom: 4px; }
+.print-options { align-items: center; flex-wrap: wrap; margin-top: 16px; }
+.print-options .form-hint { flex: 1 1 220px; }
+@media (max-width: 500px) {
+  .invoice-preview { padding: 6px; }
+  .a5-invoice { padding: 14px 10px; font-size: 11px; min-height: 0; }
+  .invoice-monogram { display: none; }
+  .a5-invoice h2 { font-size: 16px; }
+  .invoice-reference>strong { font-size: 18px; }
+  .a5-invoice .invoice-client { gap: 10px; }
+  .invoice-bottom { gap: 12px; grid-template-columns: minmax(0,.8fr) minmax(0,1.2fr); }
+  .a5-invoice .invoice-lines td, .a5-invoice .invoice-lines th { padding-inline: 3px; }
+  .a5-invoice .invoice-total .grand { font-size: 13px; }
+}
+@media print {
+  @page { size: A5 portrait; margin: 8mm; }
+  html, body { color-scheme: light; background: #fff !important; color: #111 !important; margin: 0 !important; }
+  #print-root { width: 100% !important; padding: 0 !important; margin: 0 !important; }
+  #print-root .a5-invoice { max-width: none; width: 100%; min-height: 0; margin: 0; padding: 0; border: 0; box-shadow: none; font-size: 12px; }
+  #print-root .invoice-head { display: flex; }
+  #print-root .invoice-client { grid-template-columns: 1.2fr 1fr; padding-block: 16px; }
+  #print-root .invoice-bottom { grid-template-columns: minmax(0,1fr) minmax(0,1.2fr); gap: 18px; }
+  #print-root .invoice-lines { font-size: 11px; }
+  #print-root .invoice-lines th { background: #eef2eb !important; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  #print-root .invoice-lines thead { display: table-header-group; }
+  #print-root .invoice-lines tr { break-inside: avoid; page-break-inside: avoid; }
+  #print-root .invoice-footer, #print-root .invoice-total { break-inside: avoid; }
+  #print-root .invoice-monogram { display: grid; }
+  #print-root .a5-invoice h2 { font-size: 19px; }
+  #print-root .invoice-reference>strong { font-size: 21px; }
+  #print-root .invoice-total .grand { font-size: 15px; }
+  #print-root .invoice-lines td { padding: 11px 6px; }
+}
+@media screen {
+  html[data-theme=dark] #modal .a5-invoice,
+  html[data-theme=dark] #modal .a5-invoice * { color: #18231c !important; }
+  html[data-theme=dark] #modal .invoice-lines :is(th,td) { border-color: #d0d8cb !important; }
+  html[data-theme=dark] #modal .invoice-lines th { background: #eef2eb !important; }
+  html[data-theme=dark] #modal .invoice-lines tr:hover,
+  html[data-theme=dark] #modal .invoice-lines td { background: #fff !important; }
+}

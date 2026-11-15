@@ -51,3 +51,14 @@ La compilation et la revue des breakpoints ne prouvent pas l’absence de défau
 Les tailles de police de la version précédant l’audit ont été rétablies sur desktop et mobile. Le minimum global de 12 px et les agrandissements introduits par l’audit ont été retirés. Certains petits libellés retrouvent donc leur taille antérieure; aucun nouveau seuil minimal de lisibilité n’est revendiqué. SSE, calculs serveur, contraste, focus, labels, favicon et dimensions des cibles tactiles sont conservés.
 
 Le graphique a également retrouvé sa présentation compacte antérieure (dimensions, barres et adaptation aux écrans), en conservant les agrégats serveur et une échelle unitaire cohérente entre entrées et sorties. Les valeurs détaillées restent accessibles aux lecteurs d’écran.
+
+
+## Version 1.6 — demandes suivantes
+
+Le statut positif « En direct » est retiré. Le SSE continue à fonctionner; seuls les états hors connexion, erreur et attente de saisie sont visibles. Le mode sombre est disponible sur la connexion et toutes les vues, avec préférence locale persistante; les polices et le graphique restent à la taille et au format précédemment demandés.
+
+Le menu Ventes remplace Commandes et interroge la totalité de l’historique côté serveur, avec filtres date/statut, recherche facture/client/téléphone/vendeur, pagination et export CSV complet des résultats. Le détail recharge la vente et tous ses événements de paiement avant de montrer une facture. Les coûts d’achat restent exclus des réponses des vendeurs/gestionnaires.
+
+Les factures sont exclusivement en A5 portrait, blanches quel que soit le thème. Coordonnées historiques, client, articles et séries, remises, livraison, reçu net et reste à payer utilisent les données enregistrées; aucune TVA, garantie ou identité fiscale n’est inventée. Le PDF passe par la fenêtre d’impression du navigateur. Les longues factures peuvent utiliser plusieurs pages A5.
+
+Compilation et planification SQL réussies. Aucun scénario de vente ni impression réelle exécuté. Les écrans protégés et le papier A5 restent à contrôler avec une session et une imprimante autorisées.

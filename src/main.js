@@ -5,8 +5,12 @@ import "./responsive.css";
 import "./fonts.css";
 import "./typography.css";
 import "./studio.css";
+import "./features.css";
+import "./invoice.css";
 
 const paths = {
+  moon: "M20 14a8 8 0 0 1-10-10A9 9 0 1 0 20 14Z",
+  sun: "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1",
   eye: "M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12m10-3a3 3 0 1 0 0 6 3 3 0 0 0 0-6",
   bell: "M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4",
   calendar: "M4 5h16v16H4Zm0 5h16M8 3v4m8-4v4",
@@ -122,9 +126,14 @@ const admin = () => db?.me.role === "admin";
 const stocker = () => db?.me.role !== "vendeur";
 const activeProducts = () => db.products.filter((p) => p.active);
 const getP = (id) => db.products.find((p) => p.id === id);
-const getO = (id) => db.orders.find((o) => o.id === id);
+const orderCache = new Map();
+const getO = (id) => orderCache.get(id) || salesData?.orders.find(o => o.id === id) || db.orders.find(o => o.id === id);
 const action = (name, label, icon = "", extra = "", cls = "") =>
   `<button type="button" class="btn ${cls}" data-action="${name}" ${extra}>${icon ? ic(icon) : ""}${esc(label)}</button>`;
+function themeButton(login = false) {
+  const dark = document.documentElement.dataset.theme === 'dark';
+  return action('toggle-theme', login ? (dark ? 'Mode clair' : 'Mode sombre') : '', dark ? 'sun' : 'moon', `aria-label="Passer en mode ${dark ? 'clair' : 'sombre'}" aria-pressed="${dark}"`, login ? 'appearance-login' : 'icon appearance-toggle');
+}
 const options = (list, value) =>
   list
     .map(
@@ -356,6 +365,8 @@ async function refresh(show = true) {
     if (session?.user.id !== uid) return;
     if (db?.settings.revision !== data.settings.revision || db?.server_day !== data.server_day) { reportData = null; ++reportRequest; }
     db = data;
+    orderCache.clear();
+    if (page === "orders") await loadSales(false);
     syncError = false;
     lastSync = new Date().toLocaleTimeString("fr-FR", {
       hour: "2-digit",
@@ -425,6 +436,8 @@ async function save(kind, payload, after) {
     reportData = null;
     try {
       db = await fetchState();
+      orderCache.clear();
+      if (page === "orders") await loadSales(false);
       lastSync = new Date().toLocaleTimeString("fr-FR", {
         hour: "2-digit",
         minute: "2-digit",
@@ -452,12 +465,12 @@ function loginView() {
   document.title = "Connexion · ATOM Store";
   db = null;
   syncError = false;
-  app.innerHTML = `<div class="login"><section class="login-art"><div class="brand"><img src="/icon.svg" alt=""><div><strong>ATOM Store</strong><small>GESTION DE STOCK</small></div></div><div><div class="eyebrow" style="color:#a9bd93;margin-bottom:22px">CHAQUE PRODUIT COMPTE</div><h1>Votre stock.<br>En toute clarté.</h1><p>Réceptions, ventes et inventaires : un espace simple pour garder le contrôle de votre boutique.</p></div><div class="art-box">${ic("box")} ATOM Store · Gestion de stock</div></section><section class="login-main" id="main-content" tabindex="-1"><div class="login-box"><div class="brand"><img src="/icon.svg" alt=""><div><strong>ATOM Store</strong><small>GESTION DE STOCK</small></div></div><h2>Bienvenue.</h2><p>Connectez-vous à votre espace de gestion.</p><form id="login" class="form">${field("Adresse e-mail", "email", "", "email", 'required autocomplete="username"')}${field("Mot de passe", "password", "", "password", 'required autocomplete="current-password"')}<div class="modal-error" role="alert"></div><button class="btn primary" type="submit">Se connecter ${ic("arrow")}</button></form><p class="connection-note">Accès réservé aux comptes autorisés par votre administrateur.</p><p class="login-support">Besoin d’un accès ? Votre administrateur peut créer votre compte depuis les paramètres.</p></div></section></div>`;
+  app.innerHTML = `<div class="login">${themeButton(true)}<section class="login-art"><div class="brand"><img src="/icon.svg" alt=""><div><strong>ATOM Store</strong><small>GESTION DE STOCK</small></div></div><div><div class="eyebrow" style="color:#a9bd93;margin-bottom:22px">CHAQUE PRODUIT COMPTE</div><h1>Votre stock.<br>En toute clarté.</h1><p>Réceptions, ventes et inventaires : un espace simple pour garder le contrôle de votre boutique.</p></div><div class="art-box">${ic("box")} ATOM Store · Gestion de stock</div></section><section class="login-main" id="main-content" tabindex="-1"><div class="login-box"><div class="brand"><img src="/icon.svg" alt=""><div><strong>ATOM Store</strong><small>GESTION DE STOCK</small></div></div><h2>Bienvenue.</h2><p>Connectez-vous à votre espace de gestion.</p><form id="login" class="form">${field("Adresse e-mail", "email", "", "email", 'required autocomplete="username"')}${field("Mot de passe", "password", "", "password", 'required autocomplete="current-password"')}<div class="modal-error" role="alert"></div><button class="btn primary" type="submit">Se connecter ${ic("arrow")}</button></form><p class="connection-note">Accès réservé aux comptes autorisés par votre administrateur.</p><p class="login-support">Besoin d’un accès ? Votre administrateur peut créer votre compte depuis les paramètres.</p></div></section></div>`;
 }
 const navigation = [
   ["dashboard", "Vue d’ensemble", "home"],
   ["products", "Produits", "box"],
-  ["orders", "Commandes", "orders"],
+  ["orders", "Ventes", "orders"],
   ["movements", "Mouvements", "history"],
   ["contacts", "Contacts", "users"],
   ["finance", "Caisse & rapports", "wallet"],
@@ -489,7 +502,7 @@ function render() {
           `<button data-action="nav" data-page="${n[0]}" class="${page === n[0] ? "active" : ""}" ${page === n[0] ? 'aria-current="page"' : ""}>${ic(n[2])}<span>${n[1]}</span></button>`,
       )
       .join("");
-  app.innerHTML = `<div class="layout"><aside class="sidebar"><div class="brand"><img src="/icon.svg" alt=""><div><strong>ATOM<span class="brand-dot"> Store</span></strong><small>GESTION DE STOCK</small></div></div><div class="shop-card"><span class="shop-avatar">${ic("box")}</span><div><strong>${esc(db.settings.shop)}</strong><small>${esc(roles[db.me.role])}</small></div></div><div class="nav-caption">ESPACE DE TRAVAIL</div><nav class="nav" aria-label="Navigation principale">${navButtons(primary)}</nav><div class="nav-caption secondary-caption">GESTION</div><nav class="nav" aria-label="Compte et configuration">${navButtons(secondary)}<button data-action="help">${ic("count")}<span>Aide & raccourcis</span></button></nav><div class="side-bottom"><div class="side-user"><span class="avatar">${esc(db.me.name.charAt(0).toUpperCase())}</span><div><strong>${esc(db.me.name)}</strong><small>${esc(roles[db.me.role])}</small></div></div><button class="logout-button" data-action="logout">${ic("logout")}Se déconnecter</button></div></aside><div class="workspace"><header class="top"><div class="top-title"><small>Bienvenue, ${esc(db.me.name.split(" ")[0])}</small><h1>${esc(page === "dashboard" ? db.settings.shop : title)}</h1></div><div class="top-tools"><form id="global-search" class="global-search">${ic("search")}<input name="q" type="search" placeholder="Rechercher un produit…" aria-label="Rechercher un produit"><kbd>↵</kbd></form><div class="top-user"><span class="avatar">${esc(db.me.name.charAt(0).toUpperCase())}</span><span><strong>${esc(db.me.name)}</strong><small>${esc(session.user.email)}</small></span></div><div class="sync ${navigator.onLine && !syncError ? "" : "off"}"><i></i><span>${navigator.onLine ? (syncError ? "À actualiser" : "À jour " + lastSync) : "Hors connexion"}</span></div>${action("alerts", "", "bell", 'aria-label="Alertes de stock"', `icon notification-button ${activeProducts().some((p) => p.qty - p.reserved <= p.minimum) ? "has-alert" : ""}`)}${admin() ? action("nav", "", "settings", 'data-page="settings" aria-label="Paramètres"', "icon settings-shortcut") : ""}</div></header><main class="main" id="main-content" tabindex="-1"><div class="live-status" role="status" aria-live="polite"></div><div class="page-heading"><div><div class="eyebrow">VOTRE ESPACE DE GESTION</div><h2>${esc(title)}</h2></div><div class="today-label">${ic("calendar")}${esc(new Intl.DateTimeFormat("fr-FR", { timeZone: "Indian/Antananarivo", dateStyle: "long" }).format(new Date()))}</div></div>${pending ? `<div class="notice error">Une opération reste à confirmer. Reprenez-la pour éviter un double enregistrement. ${action("retry", "Reprendre", "refresh")}</div>` : ""}<div id="view">${views[page]()}</div><footer class="app-footer"><span>ATOM Store</span><span>Chaque produit compte.</span></footer></main></div><nav class="bottom-nav" aria-label="Navigation mobile">${[
+  app.innerHTML = `<div class="layout"><aside class="sidebar"><div class="brand"><img src="/icon.svg" alt=""><div><strong>ATOM<span class="brand-dot"> Store</span></strong><small>GESTION DE STOCK</small></div></div><div class="shop-card"><span class="shop-avatar">${ic("box")}</span><div><strong>${esc(db.settings.shop)}</strong><small>${esc(roles[db.me.role])}</small></div></div><div class="nav-caption">ESPACE DE TRAVAIL</div><nav class="nav" aria-label="Navigation principale">${navButtons(primary)}</nav><div class="nav-caption secondary-caption">GESTION</div><nav class="nav" aria-label="Compte et configuration">${navButtons(secondary)}<button data-action="help">${ic("count")}<span>Aide & raccourcis</span></button></nav><div class="side-bottom"><div class="side-user"><span class="avatar">${esc(db.me.name.charAt(0).toUpperCase())}</span><div><strong>${esc(db.me.name)}</strong><small>${esc(roles[db.me.role])}</small></div></div><button class="logout-button" data-action="logout">${ic("logout")}Se déconnecter</button></div></aside><div class="workspace"><header class="top"><div class="top-title"><small>Bienvenue, ${esc(db.me.name.split(" ")[0])}</small><h1>${esc(page === "dashboard" ? db.settings.shop : title)}</h1></div><div class="top-tools"><form id="global-search" class="global-search">${ic("search")}<input name="q" type="search" placeholder="Rechercher un produit…" aria-label="Rechercher un produit"><kbd>↵</kbd></form><div class="top-user"><span class="avatar">${esc(db.me.name.charAt(0).toUpperCase())}</span><span><strong>${esc(db.me.name)}</strong><small>${esc(session.user.email)}</small></span></div><div class="sync" role="status" hidden><span></span></div>${themeButton()}${action("alerts", "", "bell", 'aria-label="Alertes de stock"', `icon notification-button ${activeProducts().some((p) => p.qty - p.reserved <= p.minimum) ? "has-alert" : ""}`)}${admin() ? action("nav", "", "settings", 'data-page="settings" aria-label="Paramètres"', "icon settings-shortcut") : ""}</div></header><main class="main" id="main-content" tabindex="-1"><div class="live-status" role="status" aria-live="polite"></div><div class="page-heading"><div><div class="eyebrow">VOTRE ESPACE DE GESTION</div><h2>${esc(title)}</h2></div><div class="today-label">${ic("calendar")}${esc(new Intl.DateTimeFormat("fr-FR", { timeZone: "Indian/Antananarivo", dateStyle: "long" }).format(new Date()))}</div></div>${pending ? `<div class="notice error">Une opération reste à confirmer. Reprenez-la pour éviter un double enregistrement. ${action("retry", "Reprendre", "refresh")}</div>` : ""}<div id="view">${views[page]()}</div><footer class="app-footer"><span>ATOM Store</span><span>Chaque produit compte.</span></footer></main></div><nav class="bottom-nav" aria-label="Navigation mobile">${[
     ["dashboard", "Accueil", "home"],
     ["products", "Stock", "box"],
     ["sale", "Vendre", "plus"],
@@ -745,19 +758,9 @@ const views = {
     return `<div class="toolbar"><div class="search">${ic("search")}<input id="search-products" type="search" value="${esc(query)}" placeholder="Nom, référence, série…" aria-label="Rechercher un produit"></div><select id="stock-filter" aria-label="Filtrer le stock"><option value="all" ${filter === "all" ? "selected" : ""}>Tous les produits</option><option value="low" ${filter === "low" ? "selected" : ""}>Stock faible</option><option value="out" ${filter === "out" ? "selected" : ""}>Rupture</option><option value="archived" ${filter === "archived" ? "selected" : ""}>Archivés</option></select>${admin() ? action("new-product", "Produit", "plus", "", "primary") : ""}${action("export-products", "CSV", "down")}</div><div id="products-results">${productResults()}</div>`;
   },
   orders() {
-    return `<div class="toolbar"><div class="search">${ic("search")}<input id="search-orders" type="search" value="${esc(query)}" placeholder="Facture, client ou téléphone…" aria-label="Rechercher dans cette page"></div>${action("new-sale", "Nouvelle vente", "plus", "", "primary")}</div><div class="form-hint" style="margin-bottom:15px">Recherche dans les 100 commandes de cette page.</div><div class="filter-chips" aria-label="Statut des commandes">${[
-      ["all", "Toutes"],
-      ["reserved", "À livrer"],
-      ["unpaid", "À encaisser"],
-      ["delivered", "Livrées"],
-      ["cancelled", "Annulées"],
-    ]
-      .map(
-        ([value, label]) =>
-          `<button data-action="order-filter" data-status="${value}" class="${orderStatus === value ? "active" : ""}" aria-pressed="${orderStatus === value}">${label}</button>`,
-      )
-      .join("")}</div><div id="orders-results">${orderResults()}</div>`;
+    return `<div class="toolbar sales-toolbar">${action('new-sale','Nouvelle vente','plus','','primary')}${action('export-sales','Exporter CSV','down')}</div><form id="sales-filter" class="sales-filters panel"><label class="sales-search">Rechercher<input id="search-orders" type="search" name="q" value="${esc(query)}" placeholder="Facture, client, téléphone ou vendeur…" maxlength="200"></label><label>Du<input id="sales-from" type="date" name="from" value="${salesFrom}"></label><label>Au<input id="sales-to" type="date" name="to" value="${salesTo}"></label><button type="submit" class="btn">Appliquer</button>${action('reset-sales','Réinitialiser')}</form><div class="filter-chips" aria-label="Statut des ventes">${[['all','Toutes'],['reserved','À livrer'],['unpaid','À encaisser'],['delivered','Livrées'],['cancelled','Annulées']].map(([value,label])=>`<button type="button" data-action="order-filter" data-status="${value}" class="${orderStatus===value?'active':''}" aria-pressed="${orderStatus===value}">${label}</button>`).join('')}</div><div id="orders-results">${orderResults()}</div>`;
   },
+
   movements() {
     return `<div class="toolbar"><div class="search">${ic("search")}<input id="search-movements" type="search" value="${esc(query)}" placeholder="Produit, motif, référence…" aria-label="Rechercher les mouvements de cette page"></div>${action("stock-start", "Entrée", "down", 'data-kind="receipt"', "primary")}${action("stock-start", "Sortie", "up", 'data-kind="out"')}${action("stock-start", "Inventaire", "count", 'data-kind="inventory"')}</div><div id="movements-results">${movementResults()}</div>`;
   },
@@ -829,13 +832,13 @@ const views = {
       [
         "Impressions",
         "Partiel",
-        "Factures A4/80 mm via navigateur; contrôle réel sur imprimante à effectuer.",
+        "Factures A5 professionnelles et sauvegarde PDF via navigateur; contrôle réel sur imprimante à effectuer.",
       ],
     ];
-    return `<section class="audit-intro panel"><div class="panel-body"><span class="eyebrow">AUDIT DE CODE · VERSION 1.5</span><h2>Un stock fiable, une utilisation plus simple.</h2><p>Cette synthèse distingue les fonctions présentes des évolutions nécessaires. Revue du code, des calculs SQL et de l’accessibilité. La connexion a été inspectée visuellement; les pages protégées restent à vérifier avec une session autorisée. Aucune suite de tests fonctionnels n’a été exécutée.</p></div></section><div class="audit-grid">${modules.map(([title, status, detail]) => `<article class="panel audit-module"><h3>${esc(title)}</h3>${badge(status, status === "Opérationnel" ? "" : status === "À ajouter" ? "warn" : "neutral")}<p>${esc(detail)}</p></article>`).join("")}</div><section class="panel"><div class="panel-title"><h2>Priorités recommandées</h2></div><div class="panel-body help-text"><p><strong>P1 :</strong> ouverture/clôture de caisse, retours partiels, inventaires groupés, restauration des sauvegardes et configuration SMTP.</p><p><strong>P2 :</strong> commandes fournisseur, réception partielle, emplacements détaillés, exports XLSX et marge nette avec charges.</p><p><strong>P3 :</strong> multi-boutiques, transferts, SAV/garanties, scan caméra et travail hors connexion avec gestion des conflits.</p><p>Le rapport complet est conservé dans le dépôt GitHub : AUDIT_FONCTIONNEL.md.</p></div></section>`;
+    return `<section class="audit-intro panel"><div class="panel-body"><span class="eyebrow">AUDIT DE CODE · VERSION 1.6</span><h2>Un stock fiable, une utilisation plus simple.</h2><p>Cette synthèse distingue les fonctions présentes des évolutions nécessaires. Revue du code, des calculs SQL et de l’accessibilité. La connexion a été inspectée visuellement; les pages protégées restent à vérifier avec une session autorisée. Aucune suite de tests fonctionnels n’a été exécutée.</p></div></section><div class="audit-grid">${modules.map(([title, status, detail]) => `<article class="panel audit-module"><h3>${esc(title)}</h3>${badge(status, status === "Opérationnel" ? "" : status === "À ajouter" ? "warn" : "neutral")}<p>${esc(detail)}</p></article>`).join("")}</div><section class="panel"><div class="panel-title"><h2>Priorités recommandées</h2></div><div class="panel-body help-text"><p><strong>P1 :</strong> ouverture/clôture de caisse, retours partiels, inventaires groupés, restauration des sauvegardes et configuration SMTP.</p><p><strong>P2 :</strong> commandes fournisseur, réception partielle, emplacements détaillés, exports XLSX et marge nette avec charges.</p><p><strong>P3 :</strong> multi-boutiques, transferts, SAV/garanties, scan caméra et travail hors connexion avec gestion des conflits.</p><p>Le rapport complet est conservé dans le dépôt GitHub : AUDIT_FONCTIONNEL.md.</p></div></section>`;
   },
   account() {
-    return `<section class="panel" style="max-width:540px"><div class="panel-body form"><h2>${esc(db.me.name)}</h2><p class="muted">${esc(session.user.email)} · ${esc(roles[db.me.role])}</p><form id="password-form" class="form">${field("Mot de passe actuel", "current", "", "password", 'required autocomplete="current-password"')}${field("Nouveau mot de passe", "password", "", "password", 'required minlength="10" autocomplete="new-password"')}${field("Confirmer le nouveau mot de passe", "confirm", "", "password", 'required minlength="10" autocomplete="new-password"')}<div class="modal-error" role="alert"></div><button class="btn primary" type="submit">Changer le mot de passe</button></form>${action("logout", "Se déconnecter", "logout", "", "danger")}<p class="form-hint">ATOM Store 1.5 · Les dates suivent le fuseau horaire de Madagascar.</p></div></section>`;
+    return `<section class="panel" style="max-width:540px"><div class="panel-body form"><h2>${esc(db.me.name)}</h2><p class="muted">${esc(session.user.email)} · ${esc(roles[db.me.role])}</p><form id="password-form" class="form">${field("Mot de passe actuel", "current", "", "password", 'required autocomplete="current-password"')}${field("Nouveau mot de passe", "password", "", "password", 'required minlength="10" autocomplete="new-password"')}${field("Confirmer le nouveau mot de passe", "confirm", "", "password", 'required minlength="10" autocomplete="new-password"')}<div class="modal-error" role="alert"></div><button class="btn primary" type="submit">Changer le mot de passe</button></form>${action("logout", "Se déconnecter", "logout", "", "danger")}<p class="form-hint">ATOM Store 1.6 · Les dates suivent le fuseau horaire de Madagascar.</p></div></section>`;
   },
 };
 function productResults() {
@@ -854,32 +857,43 @@ function productResults() {
 function pager(type, total, offset) {
   return `<div class="pager">${action("paginate", "Précédent", "", `data-type="${type}" data-offset="${Math.max(0, offset - 100)}" ${offset === 0 ? "disabled" : ""}`)}<span>${Math.min(offset + 1, total)}–${Math.min(offset + 100, total)} / ${total}</span>${action("paginate", "Suivant", "", `data-type="${type}" data-offset="${offset + 100}" ${offset + 100 >= total ? "disabled" : ""}`)}</div>`;
 }
-function orderResults() {
-  const list = db.orders
-    .filter(
-      (o) =>
-        orderStatus === "all" ||
-        (orderStatus === "unpaid"
-          ? o.fulfillment !== "cancelled" && o.paid < o.total
-          : o.fulfillment === orderStatus),
-    )
-    .filter((o) =>
-      `${no(o)} ${o.client} ${o.phone}`
-        .toLowerCase()
-        .includes(query.toLowerCase()),
-    );
-  return (
-    (list.length
-      ? list
-          .map(
-            (o) =>
-              `<article class="order-card"><div class="card-heading"><div><strong>${esc(no(o))} · ${esc(o.client)}</strong><small>${date(o.created_at)}</small></div><span class="amount">${money(o.total)}</span></div><div class="card-tags">${badge(o.fulfillment === "cancelled" ? "Annulée" : o.fulfillment === "delivered" ? "Livrée" : "Réservée", o.fulfillment === "cancelled" ? "bad" : o.fulfillment === "reserved" ? "warn" : "")}${o.fulfillment !== "cancelled" ? badge(o.paid >= o.total ? "Payée" : o.paid > 0 ? "Acompte reçu" : "À encaisser", o.paid < o.total ? "warn" : "") : ""}${o.legacy ? badge("Historique", "neutral") : ""}</div><div class="card-footer"><span class="muted">${o.fulfillment !== "cancelled" ? "Reste : " + money(Math.max(0, o.total - o.paid)) : "Commande clôturée"}</span>${action("order-detail", "Ouvrir", "arrow", `data-id="${esc(o.id)}"`)}</div></article>`,
-          )
-          .join("")
-      : empty("Aucune commande sur cette page.", "orders")) +
-    pager("orders", db.order_count, orderOffset)
-  );
+let salesData = null, salesError = '', salesRequest = 0, salesTimer;
+let salesFrom = '', salesTo = '';
+async function salesRpc(offset = orderOffset, filters = { query, status: orderStatus, from: salesFrom, to: salesTo }, id = null) {
+  const { data, error } = await client.rpc('atom_sales', { p_query: filters.query, p_status: filters.status, p_from: filters.from || null, p_to: filters.to || null, p_offset: offset, p_id: id });
+  if (error) throw error;
+  return data;
 }
+async function loadSales(show = true) {
+  const request = ++salesRequest, uid = session?.user.id;
+  salesError = '';
+  try {
+    const data = await salesRpc();
+    if (request !== salesRequest || uid !== session?.user.id) return;
+    if (orderOffset && orderOffset >= data.count) { orderOffset = Math.floor(Math.max(0,data.count-1)/100)*100; return loadSales(show); }
+    salesData = data;
+  } catch (e) {
+    if (request !== salesRequest || uid !== session?.user.id) return;
+    salesError = errorText(e); salesData = null;
+  }
+  if (show && page === 'orders' && $('#orders-results')) $('#orders-results').innerHTML = orderResults();
+}
+async function loadOrder(id) {
+  const uid = session?.user.id, data = await salesRpc(0, { query:'',status:'all',from:'',to:'' }, id);
+  if (uid !== session?.user.id) throw new Error('Session modifiée.');
+  const order = data.orders[0];
+  if (!order) throw new Error('Vente introuvable.');
+  orderCache.set(id, order);
+  return order;
+}
+function orderResults() {
+  if (salesError) return `<div class="notice error" role="alert">${esc(salesError)}</div>`;
+  if (!salesData) return '<div class="empty" role="status">Chargement des ventes…</div>';
+  const list = salesData.orders;
+  return `<div class="sales-summary">${kpi('Factures',number(salesData.count))}${kpi('Montant hors annulations',money(salesData.active_total))}${kpi('Reçu net',money(salesData.paid))}${kpi('Reste à encaisser',money(salesData.due))}</div><div class="sales-caption">${number(salesData.count)} vente(s) · Recherche sur tout l’historique · Dates de création des ventes</div>` +
+    (list.length ? `<div class="sales-list">${list.map(o => `<article class="order-card"><div class="card-heading"><div><strong>${esc(no(o))} · ${esc(o.client)}</strong><small>${date(o.created_at)} · ${esc(o.actor_name)}</small></div><span class="amount">${money(o.total)}</span></div><div class="card-tags">${badge(o.fulfillment === 'cancelled' ? 'Annulée' : o.fulfillment === 'delivered' ? 'Livrée' : 'À livrer',o.fulfillment === 'cancelled' ? 'bad' : o.fulfillment === 'reserved' ? 'warn' : '')}${o.fulfillment !== 'cancelled' ? badge(Number(o.paid) >= Number(o.total) ? 'Payée' : Number(o.paid)>0 ? 'Acompte reçu' : 'À encaisser',Number(o.paid)<Number(o.total)?'warn':'') : ''}${o.legacy?badge('Historique','neutral'):''}</div><div class="card-footer"><span class="muted">${o.fulfillment !== 'cancelled' ? 'Reste : '+money(Math.max(0,o.total-o.paid)) : 'Vente annulée'}</span><div class="sales-card-actions">${action('order-detail','Détails','arrow',`data-id="${esc(o.id)}"`)}${action('invoice','Facture A5','print',`data-id="${esc(o.id)}"`,'primary')}</div></div></article>`).join('')}</div>` : empty('Aucune vente ne correspond à ces filtres.','orders')) + pager('orders',salesData.count,orderOffset);
+}
+
 function movementResults() {
   const q = query.toLowerCase();
   const list = db.movements.filter((m) =>
@@ -1026,8 +1040,8 @@ function orderDetail(id) {
   const o = getO(id);
   if (!o) return;
   openModal(
-    "Commande " + no(o),
-    `<div class="form"><div class="totals"><div><span>Client</span><strong>${esc(o.client)}</strong></div><div><span>Total</span><strong>${money(o.total)}</strong></div><div><span>Reçu net</span><strong>${money(o.paid)}</strong></div><div class="grand"><span>Reste à payer</span><span>${money(o.fulfillment === "cancelled" ? 0 : Math.max(0, o.total - o.paid))}</span></div></div><div class="card-tags">${badge(o.fulfillment === "reserved" ? "Réservée" : o.fulfillment === "delivered" ? "Livrée" : "Annulée")}</div>${o.items.map((i) => `<div class="list-row" style="padding:10px 0"><div><strong>${esc(i.name)}</strong><small>${i.qty} × ${money(i.price)}</small></div><strong>${money(i.qty * i.price)}</strong></div>`).join("")}${o.note ? `<p class="help-text invoice-note">${esc(o.note)}</p>` : ""}<div class="modal-error" role="alert"></div>${o.fulfillment !== "cancelled" && o.paid < o.total ? action("payment", "Recevoir un paiement", "wallet", `data-id="${esc(id)}"`, "primary") : ""}${o.fulfillment === "reserved" ? action("deliver", "Confirmer la livraison", "check", `data-id="${esc(id)}"`) : ""}${action("invoice", "Facture / impression", "print", `data-id="${esc(id)}"`)}${admin() && o.fulfillment !== "cancelled" ? action("cancel-order", "Annuler / retour total", "", `data-id="${esc(id)}"`, "danger") : ""}</div>`,
+    "Vente " + no(o),
+    `<div class="form"><div class="totals"><div><span>Client</span><strong>${esc(o.client)}</strong></div><div><span>Total</span><strong>${money(o.total)}</strong></div><div><span>Reçu net</span><strong>${money(o.paid)}</strong></div><div class="grand"><span>Reste à payer</span><span>${money(o.fulfillment === "cancelled" ? 0 : Math.max(0, o.total - o.paid))}</span></div></div><div class="card-tags">${badge(o.fulfillment === "reserved" ? "Réservée" : o.fulfillment === "delivered" ? "Livrée" : "Annulée")}</div>${o.items.map((i) => `<div class="list-row" style="padding:10px 0"><div><strong>${esc(i.name)}</strong><small>${i.qty} × ${money(i.price)}</small></div><strong>${money(i.qty * i.price)}</strong></div>`).join("")}${o.payment_history?.length ? `<section class="sale-payments"><h3>Historique des paiements</h3>${o.payment_history.map(p => `<div class="list-row"><div><strong>${esc(p.mode)}</strong><small>${date(p.date)}${p.reference ? " · "+esc(p.reference) : ""}</small></div><strong>${money(p.amount)}</strong></div>`).join("")}</section>` : ""}${o.note ? `<p class="help-text invoice-note">${esc(o.note)}</p>` : ""}<div class="modal-error" role="alert"></div>${o.fulfillment !== "cancelled" && o.paid < o.total ? action("payment", "Recevoir un paiement", "wallet", `data-id="${esc(id)}"`, "primary") : ""}${o.fulfillment === "reserved" ? action("deliver", "Confirmer la livraison", "check", `data-id="${esc(id)}"`) : ""}${action("invoice", "Facture / impression", "print", `data-id="${esc(id)}"`)}${admin() && o.fulfillment !== "cancelled" ? action("cancel-order", "Annuler / retour total", "", `data-id="${esc(id)}"`, "danger") : ""}</div>`,
   );
 }
 function paymentForm(id) {
@@ -1053,17 +1067,19 @@ function cancelForm(id) {
   );
 }
 function invoiceHtml(o) {
-  const s = o.company?.shop ? o.company : db.settings;
-  return `<article class="invoice"><div class="invoice-head"><div><h2>${esc(s.shop)}</h2><p>${esc(s.address)}<br>${esc(s.phone)}</p></div><div><strong>FACTURE ${esc(no(o))}</strong><p>${date(o.created_at)}<br>${esc(o.fulfillment === "cancelled" ? "ANNULÉE" : o.paid >= o.total ? "PAYÉE" : "PAIEMENT PARTIEL / EN ATTENTE")}<br>${esc(o.fulfillment === "delivered" ? "Livrée" : o.fulfillment === "reserved" ? "Non livrée · stock réservé" : "Commande annulée")}</p></div></div><div class="invoice-client"><strong>${esc(o.client)}</strong><p>${esc(o.phone)}${o.address ? "<br>" + esc(o.address) : ""}</p></div><table><thead><tr><th scope="col">Article</th><th scope="col" class="right">Qté</th><th scope="col" class="right">P.U.</th><th scope="col" class="right">Total</th></tr></thead><tbody>${o.items.map((i) => `<tr><td>${esc(i.name)}${i.serial ? "<br>S/N " + esc(i.serial) : ""}</td><td class="right">${i.qty}</td><td class="right">${money(i.price)}</td><td class="right">${money(i.qty * i.price)}</td></tr>`).join("")}</tbody></table><div class="invoice-total"><div><span>Sous-total</span><span>${money(o.subtotal)}</span></div><div><span>Remise</span><span>− ${money(o.discount)}</span></div><div><span>Livraison</span><span>${money(o.delivery)}</span></div><div class="grand"><span>Total</span><span>${money(o.total)}</span></div><div><span>Reçu net</span><span>${money(o.paid)}</span></div><div><strong>Reste à payer</strong><strong>${o.fulfillment === "cancelled" ? money(0) : money(Math.max(0, o.total - o.paid))}</strong></div></div><p class="invoice-note">${esc(o.note)}</p><p style="text-align:center;margin-top:25px">Merci pour votre confiance.<br>${esc(s.shop)}</p></article>`;
+  const company = o.company?.shop ? o.company : db.settings;
+  const cancelled = o.fulfillment === 'cancelled';
+  const due = cancelled ? 0 : Math.max(0, Number(o.total) - Number(o.paid));
+  const status = cancelled ? 'ANNULÉE' : due === 0 ? 'PAYÉE' : Number(o.paid)>0 ? 'PAIEMENT PARTIEL' : 'À RÉGLER';
+  const modes = [...new Set((o.payment_history || []).filter(p => Number(p.amount)>0).map(p => p.mode))];
+  return `<article class="invoice a5-invoice ${cancelled ? 'invoice-cancelled' : ''}"><header class="invoice-head"><div class="invoice-brand"><span class="invoice-monogram" aria-hidden="true">A</span><div><h2>${esc(company.shop)}</h2>${company.address ? `<p>${esc(company.address)}</p>` : ''}${company.phone ? `<p>Tél. ${esc(company.phone)}</p>` : ''}</div></div><div class="invoice-reference"><span class="invoice-eyebrow">FACTURE</span><strong>${esc(no(o))}</strong><p>${date(o.created_at)}</p><span class="invoice-state">${status}</span></div></header><section class="invoice-client"><div><span class="invoice-eyebrow">FACTURÉ À</span><strong>${esc(o.client)}</strong>${o.phone ? `<p>Tél. ${esc(o.phone)}</p>` : ''}${o.address ? `<p>${esc(o.address)}</p>` : ''}</div><div class="invoice-delivery"><span class="invoice-eyebrow">LIVRAISON</span><strong>${cancelled ? 'Vente annulée' : o.fulfillment === 'delivered' ? 'Articles remis au client' : 'À livrer · stock réservé'}</strong>${o.delivered_at ? `<p>${date(o.delivered_at)}</p>` : ''}</div></section><table class="invoice-lines"><thead><tr><th scope="col">Désignation</th><th scope="col" class="right">Qté</th><th scope="col" class="right">Prix unitaire</th><th scope="col" class="right">Montant</th></tr></thead><tbody>${o.items.map(i => `<tr><td><strong>${esc(i.name)}</strong>${i.sku ? `<small>Réf. ${esc(i.sku)}</small>` : ''}${i.serial ? `<small>S/N ${esc(i.serial)}</small>` : ''}</td><td class="right">${number(i.qty)}</td><td class="right">${money(i.price)}</td><td class="right">${money(Math.round(Number(i.qty)*Number(i.price)*100)/100)}</td></tr>`).join('')}</tbody></table><section class="invoice-bottom"><div class="invoice-payment-info"><span class="invoice-eyebrow">RÈGLEMENT</span><p>Devise : Ariary (Ar)</p>${modes.length ? `<p>${esc(modes.join(' · '))}</p>` : '<p>Aucun encaissement enregistré</p>'}${o.actor_name ? `<p>Établie par ${esc(o.actor_name)}</p>` : ''}</div><div class="invoice-total"><div><span>Sous-total</span><span>${money(o.subtotal)}</span></div>${Number(o.discount)>0 ? `<div><span>Remise</span><span>− ${money(o.discount)}</span></div>` : ''}${Number(o.delivery)>0 ? `<div><span>Livraison</span><span>${money(o.delivery)}</span></div>` : ''}<div class="grand"><strong>Total</strong><strong>${money(o.total)}</strong></div><div><span>Reçu net</span><span>${money(o.paid)}</span></div><div class="invoice-due"><strong>Reste à payer</strong><strong>${money(due)}</strong></div></div></section>${cancelled ? '<div class="invoice-cancellation">Facture annulée — ne constitue pas une demande de paiement.</div>' : ''}${o.note ? `<section class="invoice-notes"><span class="invoice-eyebrow">NOTES</span><p class="invoice-note">${esc(o.note)}</p></section>` : ''}<footer class="invoice-footer"><p>Merci pour votre confiance.</p><span>${esc(company.shop)} · ${esc(no(o))}</span></footer></article>`;
 }
 function showInvoice(id) {
   const o = getO(id);
-  openModal(
-    "Facture " + no(o),
-    invoiceHtml(o) +
-      `<div class="print-options">${action("print", "A4", "print", `data-id="${esc(id)}" data-format="a4"`, "primary")}${action("print", "Ticket 80 mm", "print", `data-id="${esc(id)}" data-format="ticket"`)}</div>`,
-  );
+  if (!o) throw new Error('Vente introuvable.');
+  openModal('Facture '+no(o), `<div class="invoice-preview">${invoiceHtml(o)}</div><div class="print-options">${action('print','Imprimer / PDF A5','print',`data-id="${esc(id)}"`,'primary')}<p class="form-hint">Format A5 portrait. Pour un PDF, choisissez « Enregistrer au format PDF » dans la fenêtre d’impression.</p></div>`);
 }
+
 function financeResults() {
   const d = reportData;
   const { sales, incoming: receipts, outgoing: spent, balances } = d;
@@ -1316,6 +1332,43 @@ async function resizePhoto(file) {
   return c.toDataURL("image/jpeg", 0.72);
 }
 const clickActions = {
+  'toggle-theme'() {
+    const dark = document.documentElement.dataset.theme !== 'dark';
+    const theme = dark ? 'dark' : 'light';
+    document.documentElement.dataset.theme = theme;
+    document.documentElement.style.colorScheme = theme;
+    try { localStorage.setItem('atom-appearance', theme); } catch {}
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#121813' : '#172019');
+    document.querySelectorAll('[data-action="toggle-theme"]').forEach(b => {
+      b.setAttribute('aria-pressed',String(dark)); b.setAttribute('aria-label',`Passer en mode ${dark?'clair':'sombre'}`);
+      b.innerHTML = ic(dark?'sun':'moon') + (b.classList.contains('appearance-login') ? (dark?'Mode clair':'Mode sombre') : '');
+    });
+  },
+  async 'reset-sales'() {
+    ++salesRequest;
+    clearTimeout(salesTimer); query = salesFrom = salesTo = ''; orderStatus='all'; orderOffset=0; salesData=null;
+    $('#view').innerHTML=views.orders(); await loadSales();
+  },
+  async 'export-sales'() {
+    if (page !== 'orders') return;
+    const filterForm = $("#sales-filter");
+    if (filterForm && (filterForm.elements.q.value.trim() !== query || filterForm.elements.from.value !== salesFrom || filterForm.elements.to.value !== salesTo)) await forms["sales-filter"](filterForm);
+    if (salesError) throw new Error(salesError);
+    const uid=session?.user.id, filters={query,status:orderStatus,from:salesFrom,to:salesTo};
+    const rows=[]; let offset=0, revision=null;
+    setBusy(true);
+    try {
+      do {
+        const data=await salesRpc(offset,filters);
+        if (uid!==session?.user.id) throw new Error('Session modifiée.');
+        if (revision!==null && revision!==data.revision) throw new Error('Les ventes ont changé pendant l’export. Relancez l’export.');
+        revision=data.revision; rows.push(...data.orders); offset+=data.orders.length;
+        if (offset>=data.count) break;
+        if (!data.orders.length) throw new Error('Export interrompu. Réessayez.');
+      } while (true);
+      csv('ATOM-Store-ventes-'+today()+'.csv', [['Facture','Date','Client','Téléphone','Vendeur','Livraison','Sous-total','Remise','Livraison (Ar)','Total (Ar)','Reçu net (Ar)','Reste (Ar)'],...rows.map(o=>[no(o),date(o.created_at),o.client,o.phone,o.actor_name,o.fulfillment,o.subtotal,o.discount,o.delivery,o.total,o.paid,o.fulfillment==='cancelled'?0:Math.max(0,o.total-o.paid)])]);
+    } finally { setBusy(false); setTimeout(applyEvents,0); }
+  },
   "toggle-password"(b) {
     const input = b.closest(".password-field").querySelector("input");
     const visible = input.type === "password";
@@ -1328,8 +1381,11 @@ const clickActions = {
   },
   "create-team-user": () => teamUserForm(),
   "order-filter"(b) {
-    orderStatus = b.dataset.status;
+    clearTimeout(salesTimer);
+    orderStatus = b.dataset.status; orderOffset = 0; salesData = null;
     $("#view").innerHTML = views.orders();
+    document.querySelector(`[data-action="order-filter"][data-status="${orderStatus}"]`)?.focus();
+    void loadSales();
   },
   "activate-owner"() {
     openModal(
@@ -1361,6 +1417,8 @@ const clickActions = {
   },
   close: () => closeModal(),
   async nav(b) {
+    clearTimeout(salesTimer);
+    ++salesRequest;
     const next = b.dataset.page;
     if (!navigation.some((n) => n[0] === next && navAllowed(n))) return;
     page = next;
@@ -1368,6 +1426,8 @@ const clickActions = {
     filter = "all";
     if (next === "orders") {
       orderOffset = 0;
+      salesData = null;
+      salesFrom = salesTo = "";
       orderStatus = "all";
     }
     if (next === "movements") movementOffset = 0;
@@ -1450,7 +1510,7 @@ const clickActions = {
     const total = saleTotal();
     $("#sale-form").elements.paid.value = Math.max(0, total);
   },
-  "order-detail": (b) => orderDetail(b.dataset.id),
+  "order-detail": async (b) => { await loadOrder(b.dataset.id); orderDetail(b.dataset.id); },
   payment: (b) => paymentForm(b.dataset.id),
   deliver(b) {
     const o = getO(b.dataset.id);
@@ -1464,28 +1524,23 @@ const clickActions = {
     );
   },
   "cancel-order": (b) => cancelForm(b.dataset.id),
-  invoice: (b) => showInvoice(b.dataset.id),
-  print(b) {
-    const o = getO(b.dataset.id);
-    $("#print-root").innerHTML = invoiceHtml(o);
-    document.body.classList.toggle("ticket", b.dataset.format === "ticket");
-    let style = $("#print-size");
-    if (!style) {
-      style = document.createElement("style");
-      style.id = "print-size";
-      document.head.append(style);
-    }
-    style.textContent =
-      b.dataset.format === "ticket"
-        ? "@media print{@page{size:80mm 250mm;margin:4mm}}"
-        : "@media print{@page{size:A4;margin:14mm}}";
+  invoice: async (b) => { await loadOrder(b.dataset.id); showInvoice(b.dataset.id); },
+  async print(b) {
+    const o = await loadOrder(b.dataset.id);
+    $('#print-root').innerHTML = invoiceHtml(o);
+    document.body.classList.remove('ticket');
+    let style = $('#print-size');
+    if (!style) { style = document.createElement('style'); style.id='print-size'; document.head.append(style); }
+    style.textContent = '@media print{@page{size:A5 portrait;margin:8mm}}';
+    await document.fonts.ready;
     window.print();
   },
+
   async paginate(b) {
     if (b.disabled) return;
+    if (b.dataset.type === "orders") { clearTimeout(salesTimer); orderOffset = Number(b.dataset.offset); await loadSales(); window.scrollTo(0,0); return; }
     query = "";
-    if (b.dataset.type === "orders") orderOffset = Number(b.dataset.offset);
-    else movementOffset = Number(b.dataset.offset);
+    movementOffset = Number(b.dataset.offset);
     await refresh();
     window.scrollTo(0, 0);
   },
@@ -1632,6 +1687,13 @@ const clickActions = {
   },
 };
 const forms = {
+  async 'sales-filter'(f) {
+    clearTimeout(salesTimer);
+    const from=f.elements.from.value,to=f.elements.to.value;
+    if (from && to && from>to) throw new Error('Choisissez une période valide.');
+    query=f.elements.q.value.trim(); salesFrom=from; salesTo=to; orderOffset=0; salesData=null;
+    await loadSales();
+  },
   "team-create-form": (f) => createTeamAccount(f),
   async "owner-activation"(f) {
     if (f.elements.password.value !== f.elements.confirm.value)
@@ -1710,11 +1772,13 @@ const forms = {
     d.items = cart.map((i) => ({ ...i }));
     d.delivered = f.elements.delivered.checked;
     orderOffset = 0;
-    await save("sale", d, () => {
+    await save("sale", d, async () => {
       cart = [];
       page = "orders";
+      query = salesFrom = salesTo = ""; orderStatus = "all";
+      await loadSales(false);
       render();
-      notify("Vente enregistrée. Retrouvez-la dans les commandes.");
+      notify("Vente enregistrée. Retrouvez-la dans Ventes.");
     });
   },
   "payment-form": (f) => save("payment", Object.fromEntries(new FormData(f))),
@@ -1812,8 +1876,12 @@ document.addEventListener("input", (e) => {
     $("#products-results").innerHTML = productResults();
   }
   if (t.id === "search-orders") {
-    query = t.value;
+    query = t.value; orderOffset = 0;
+    clearTimeout(salesTimer);
+    ++salesRequest;
+    salesData = null;
     $("#orders-results").innerHTML = orderResults();
+    salesTimer = setTimeout(() => loadSales(), 300);
   }
   if (t.id === "search-movements") {
     query = t.value;
@@ -1884,17 +1952,13 @@ let eventAbort = null, eventTimer, eventGeneration = 0, eventDelay = 1000;
 let eventRevision = null, eventDay = null, eventConnected = false, applyingEvents = false;
 const dirtyForms = new WeakSet();
 function updateSyncStatus() {
-  const el = $('.sync');
-  if (!el) return;
   const waiting = eventRevision !== null && (eventRevision > db?.settings.revision || (eventDay && eventDay !== db?.server_day));
-  el.classList.toggle('off', !navigator.onLine || syncError || !eventConnected);
-  el.setAttribute('role', 'status');
-  const text = $('span', el);
-  const label = !navigator.onLine ? 'Hors connexion' : syncError ? 'Reconnexion…' : waiting ? 'Mise à jour en attente de fin de saisie' : eventConnected ? 'En direct' : 'Connexion au direct…';
-  if (text && text.textContent !== label) text.textContent = label;
-  const mobile = $('.live-status');
-  if (mobile && mobile.textContent !== label) mobile.textContent = label;
+  const label = !navigator.onLine ? 'Hors connexion' : syncError ? 'Synchronisation interrompue. Reconnexion automatique…' : waiting ? 'Modifications en attente de fin de saisie' : '';
+  const el = $('.sync'), mobile = $('.live-status');
+  if (el) { el.hidden = !label; const text = $('span', el); if (text && text.textContent !== label) text.textContent = label; }
+  if (mobile) { mobile.hidden = !label; if (mobile.textContent !== label) mobile.textContent = label; }
 }
+
 function hasOpenDraft() {
   return modal.open || busy || !!document.querySelector(".report-filters [data-draft]") || !!document.activeElement?.closest('input,textarea,select,form') || [...document.forms].some(f => dirtyForms.has(f));
 }
@@ -1990,7 +2054,7 @@ function startEvents() {
 document.addEventListener('input', e => {
   if (['report-from','report-to'].includes(e.target.id)) e.target.dataset.draft = '1';
   const f = e.target.closest('form');
-  if (f && !['global-search','login'].includes(f.id)) dirtyForms.add(f);
+  if (f && !['global-search','login','sales-filter'].includes(f.id)) dirtyForms.add(f);
 });
 document.addEventListener('focusout', () => setTimeout(applyEvents, 0));
 modal.addEventListener('close', () => setTimeout(applyEvents, 0));
@@ -2029,6 +2093,7 @@ async function start() {
       db = null;
       pending = null;
       reportData = null;
+      salesData = null; ++salesRequest; clearTimeout(salesTimer); orderCache.clear();
       cart = [];
       page = "dashboard";
       modal.close();
