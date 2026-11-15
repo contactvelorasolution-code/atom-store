@@ -107,9 +107,9 @@
 
 .auth-header { justify-content: flex-end; }
 .auth-signin-group { width: 100%; max-width: 460px; min-width: 0; margin-inline: auto; }
-.auth-signin-group>.auth-brand { margin: 0 0 22px; justify-content: flex-start; }
+.auth-signin-group>.auth-brand { margin: 0 0 48px; justify-content: center; }
 @media (max-width:800px) {
   .auth-signin-group { order: 1; max-width: none; }
-  .auth-signin-group>.auth-brand { margin-bottom: 18px; }
+  .auth-signin-group>.auth-brand { margin-bottom: 36px; }
   .auth-signin-group .wordmark { font-size: 18px; letter-spacing: .09em; }
 }
