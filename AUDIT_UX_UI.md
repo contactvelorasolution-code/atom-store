@@ -72,3 +72,10 @@ Les cadres desktop contiennent désormais leur propre défilement; aucune partie
 Correctifs ciblés des fonds clairs résiduels: filtres inactifs, champs readonly/autofill/options, panier, tableaux/cellules, pied de modale, badges et blocs de détail. Couleurs des gains/pertes et lignes graphiques distinctes; courbe de résultat pointillée et tableau accessible pour ne pas dépendre uniquement de la couleur. Facture A5 explicitement exclue de ces fonds sombres.
 
 Tailles de police antérieures conservées. Contrastes calculés sur les couleurs principales, sans prétendre avoir vérifié visuellement toutes les pages connectées ni toutes les combinaisons d’états. Les anciens rapports décrivent des versions antérieures; la présente note et les demandes explicites de retrait des aides priment pour la version 1.7.
+
+
+### Correctifs de lisibilité après retour utilisateur
+
+Les libellés de profits utilisent désormais « Résultat estimé » sur le dashboard, la page Profits, le graphique accessible et les exports CSV. Les formules restent identiques.
+
+Le SVG des profits héritait de la règle générale `svg { height: 20px }` utilisée pour les icônes. Il possède maintenant une hauteur dédiée de 320 px sur desktop et 280 px sur mobile, des axes plus lisibles et un défilement horizontal local pour préserver la lisibilité des dates et montants. Le fond du bloc profil, de son avatar et des boutons en haut à droite est explicitement défini pour le thème sombre, y compris au survol.

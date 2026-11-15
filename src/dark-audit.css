@@ -63,3 +63,14 @@
   html:not([data-theme=dark]) .kpi.accent strong { color: #172019 !important; }
   html:not([data-theme=dark]) .kpi.accent small { color: #344a26 !important; }
 }
+
+@media screen {
+  html[data-theme=dark] .layout .top .top-user { background: #1c251e !important; color: #ecf2e7 !important; border: 1px solid #3c4938; box-shadow: none; }
+  html[data-theme=dark] .layout .top .top-user>span:last-child { background: transparent !important; }
+  html[data-theme=dark] .layout .top .top-user .avatar { background: #2b3b25 !important; color: #d7e8c8 !important; }
+  html[data-theme=dark] .layout .top .top-user strong { color: #ecf2e7 !important; }
+  html[data-theme=dark] .layout .top .top-user small { color: #b5c1af !important; }
+  html[data-theme=dark] .layout .top .top-tools>.btn { background: #1c251e !important; color: #d7e8c8 !important; border: 1px solid #3c4938 !important; box-shadow: none; }
+  html[data-theme=dark] .layout .top .top-tools>.btn:hover { background: #2b3b25 !important; }
+  html[data-theme=dark] .layout .top .top-tools>.btn svg { color: inherit !important; }
+}

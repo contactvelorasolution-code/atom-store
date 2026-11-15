@@ -6,12 +6,12 @@
 .profit-dashboard-totals span { display: block; color: #596456; font-size: 12px; }
 .profit-dashboard-totals strong { display: block; font-size: 25px; letter-spacing: -.035em; margin-top: 6px; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 .profit-chart-scroll { overflow-x: auto; max-width: 100%; overscroll-behavior-inline: contain; }
-.profit-chart { width: 100%; min-width: 440px; display: block; }
-.profit-chart text { font-size: 11px; fill: #596456; }
+.profit-chart { width: 100%; min-width: 620px; height: 320px; min-height: 320px; max-height: none; display: block; }
+.profit-chart text { font-size: 15px; fill: #596456; }
 .profit-chart line { stroke: #e0e6da; stroke-width: 1; }
 .profit-chart .profit-zero { stroke: #8a987f; }
-.profit-line-gross { fill: none; stroke: #5f8038; stroke-width: 2.5; }
-.profit-line-result { fill: none; stroke: #406da8; stroke-width: 2.5; stroke-dasharray: 7 4; }
+.profit-line-gross { fill: none; stroke: #5f8038; stroke-width: 3; }
+.profit-line-result { fill: none; stroke: #406da8; stroke-width: 3; stroke-dasharray: 7 4; }
 .profit-point { fill: #406da8; stroke: #fff; stroke-width: 1.5; }
 .profit-legend { display: flex; justify-content: center; gap: 20px; flex-wrap: wrap; color: #596456; font-size: 12px; margin-block: 8px; }
 .profit-legend span { display: inline-flex; align-items: center; gap: 8px; }
@@ -54,4 +54,8 @@
   .profit-product-filters input,.profit-product-filters select { width: 100%; flex-basis: 100%; }
   .profit-toolbar select, .profit-range input, .profit-product-filters :is(input,select) { font-size: 16px; }
   #profit-content .table-wrap :is(td,th) { padding: 11px 12px; }
+}
+
+@media (max-width: 760px) {
+  .profit-chart { height: 280px; min-height: 280px; }
 }
