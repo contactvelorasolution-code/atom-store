@@ -473,6 +473,7 @@ function navAllowed(n) {
 }
 function render() {
   if (!db) return;
+  if (!navigation.some(n => n[0] === page && navAllowed(n))) page = "dashboard";
   const title = navigation.find((n) => n[0] === page)?.[1] || "ATOM Store";
   document.title = `${title} · ATOM Store`;
   const primary = navigation
@@ -605,6 +606,7 @@ function studioChart(metrics) {
     grouped.set(key, v);
   }
   const series = [...grouped.values()].map(v => ({ ...v, incoming: v.incoming / 100, outgoing: v.outgoing / 100 }));
+  if (!series.some(s => s.incoming !== 0 || s.outgoing !== 0)) return empty("Aucun flux de caisse sur cette période.", "chart");
   const width = 800,
     height = 370,
     left = 58,
@@ -713,11 +715,10 @@ function studioDashboard() {
           )
           .join("")
       : '<p class="muted">Aucune alerte de stock.</p>'
-  }</div></aside><section class="studio-stock-strip panel"><div class="studio-card-head"><div><h2>Disponibilité du stock</h2><p>Physique, réservé et disponible</p></div>${ic("box")}</div><div class="studio-stock-track"><span style="width:${physical ? (available / physical) * 100 : 0}%"></span></div><div class="studio-strip-labels"><strong>${number(available)} disponible(s)</strong><span>${number(reserved)} réservé(s)</span></div></section><section class="studio-tip panel"><div><h2>Chaque sortie compte.</h2><p>${admin() ? "Gardez une trace de vos achats et dépenses, puis enregistrez les marchandises reçues dans le stock." : "Vérifiez les disponibilités avant de préparer une nouvelle commande."}</p>${action(admin() ? "expense-purchase" : "new-sale", admin() ? "Enregistrer un achat" : "Nouvelle vente", "arrow", "", "text-button")}</div><div class="studio-tip-tiles" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div></section><section class="studio-analysis panel"><div class="studio-card-head"><div><h2>${admin() ? "Analyse des dépenses" : "Votre catalogue"}</h2><p>${admin() ? "Dépenses − corrections de la période" : "Stock actif"}</p></div>${ic("chart")}</div><strong class="studio-small-value">${admin() ? money(catSum) : number(products.length)}</strong><div class="studio-distribution">${admin() && positiveSum ? positiveCategories.map((c, i) => `<span class="cat-${i % 5}" style="width:${(c[1] / positiveSum) * 100}%"></span>`).join("") : '<span class="cat-0" style="width:100%"></span>'}</div><div class="studio-analysis-list">${
+  }</div></aside><section class="studio-stock-strip panel"><div class="studio-card-head"><div><h2>Disponibilité du stock</h2><p>Physique, réservé et disponible</p></div>${ic("box")}</div><div class="studio-stock-track"><span style="width:${physical ? (available / physical) * 100 : 0}%"></span></div><div class="studio-strip-labels"><strong>${number(available)} disponible(s)</strong><span>${number(reserved)} réservé(s)</span></div></section><section class="studio-tip panel"><div><h2>Chaque sortie compte.</h2><p>${admin() ? "Gardez une trace de vos achats et dépenses, puis enregistrez les marchandises reçues dans le stock." : "Vérifiez les disponibilités avant de préparer une nouvelle commande."}</p>${action(admin() ? "expense-purchase" : "new-sale", admin() ? "Enregistrer un achat" : "Nouvelle vente", "arrow", "", "text-button")}</div><div class="studio-tip-tiles" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div></section><section class="studio-analysis panel"><div class="studio-card-head"><div><h2>${admin() ? "Analyse des dépenses" : "Votre catalogue"}</h2><p>${admin() ? "Dépenses − corrections de la période" : "Stock actif"}</p></div>${ic("chart")}</div><strong class="studio-small-value">${admin() ? money(catSum) : number(products.length)}</strong><div class="studio-distribution">${admin() && positiveSum && categoryRows.every(c => c[1] >= 0) ? positiveCategories.map((c, i) => `<span class="cat-${i % 5}" style="width:${(c[1] / positiveSum) * 100}%"></span>`).join("") : ""}</div><div class="studio-analysis-list">${
     admin()
       ? categoryRows.length
         ? categoryRows
-            .slice(0, 6)
             .map(
               (c, i) =>
                 `<div><span><i class="cat-${i % 5}"></i>${esc(c[0])}</span><strong>${money(c[1])}</strong></div>`,
