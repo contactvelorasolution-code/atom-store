@@ -2,7 +2,7 @@ import { createClient } from "@supabase/supabase-js";
 import "./styles.css";
 import "./reference.css";
 import "./responsive.css";
-import "@fontsource-variable/inter";
+import "./fonts.css";
 import "./typography.css";
 import "./studio.css";
 
@@ -132,9 +132,11 @@ const options = (list, value) =>
         `<option value="${esc(x)}" ${x === value ? "selected" : ""}>${esc(x)}</option>`,
     )
     .join("");
+let fieldSequence = 0;
 const field = (label, name, value = "", type = "text", extra = "") => {
-  const input = `<input type="${type}" name="${name}" value="${esc(value)}" ${extra}>`;
-  return `<label>${esc(label)}${type === "password" ? `<span class="password-field">${input}<button type="button" data-action="toggle-password" aria-label="Afficher le mot de passe" aria-pressed="false">${ic("eye")}</button></span>` : input}</label>`;
+  const id = `field-${++fieldSequence}`;
+  const input = `<input id="${id}" type="${type}" name="${name}" value="${esc(value)}" ${type === "number" && !extra.includes("inputmode=") ? 'inputmode="decimal"' : ""} ${extra}>`;
+  return `<div class="form-field"><label for="${id}">${esc(label)}</label>${type === "password" ? `<span class="password-field">${input}<button type="button" data-action="toggle-password" aria-label="Afficher le mot de passe" aria-controls="${id}" aria-pressed="false">${ic("eye")}</button></span>` : input}</div>`;
 };
 const empty = (text, icon = "box") =>
   `<div class="empty">${ic(icon)}${esc(text)}</div>`;
@@ -171,8 +173,12 @@ function closeModal() {
   if (busy) return;
   modal.close();
   modal.innerHTML = "";
+  if (modalOpener?.isConnected) modalOpener.focus();
+  else $("#main-content")?.focus({ preventScroll: true });
 }
+let modalOpener = null;
 function openModal(title, body) {
+  if (!modal.open) modalOpener = document.activeElement;
   modal.innerHTML = `<div class="modal-title"><h2 id="modal-title">${esc(title)}</h2>${action("close", "", "close", 'aria-label="Fermer"', "icon")}</div>${body}`;
   if (!modal.open) modal.showModal();
   modal.scrollTop = 0;
@@ -348,6 +354,7 @@ async function refresh(show = true) {
   try {
     const data = await fetchState();
     if (session?.user.id !== uid) return;
+    if (db?.settings.revision !== data.settings.revision || db?.server_day !== data.server_day) { reportData = null; ++reportRequest; }
     db = data;
     syncError = false;
     lastSync = new Date().toLocaleTimeString("fr-FR", {
@@ -362,7 +369,7 @@ async function refresh(show = true) {
       render();
   } catch (e) {
     syncError = true;
-    if (e?.message?.includes("Compte non autorisé")) db = null;
+    if (e?.message?.includes("Compte non autorisé")) { db = null; stopEvents(); modal.close(); modal.innerHTML = ""; }
     if (!db) {
       app.innerHTML = `<div class="login-main"><div class="login-box"><h2>Accès à activer</h2><p>${esc(errorText(e))}</p>${action("refresh", "Réessayer", "refresh")}${action("logout", "Se déconnecter", "logout")}</div></div>`;
     } else notify(errorText(e), true);
@@ -425,7 +432,7 @@ async function save(kind, payload, after) {
       render();
     } catch (e) {
       notify(
-        "Enregistré. Actualisez pour récupérer les dernières données.",
+        "Enregistré. La synchronisation reprendra automatiquement.",
         true,
       );
     }
@@ -433,17 +440,19 @@ async function save(kind, payload, after) {
     else notify("Enregistré avec succès.");
   } catch (e) {
     const err = $(".modal-error", modal);
-    if (err) err.textContent = errorText(e);
+    if (err) { err.textContent = errorText(e); err.tabIndex = -1; err.focus(); }
     else notify(errorText(e), true);
     if (!modal.open && db) render();
   } finally {
     setBusy(false);
+    setTimeout(applyEvents, 0);
   }
 }
 function loginView() {
+  document.title = "Connexion · ATOM Store";
   db = null;
   syncError = false;
-  app.innerHTML = `<div class="login"><section class="login-art"><div class="brand"><img src="/icon.svg" alt=""><div><strong>ATOM Store</strong><small>GESTION DE STOCK</small></div></div><div><div class="eyebrow" style="color:#a9bd93;margin-bottom:22px">CHAQUE PRODUIT COMPTE</div><h1>Votre stock.<br>En toute clarté.</h1><p>Réceptions, ventes et inventaires : un espace simple pour garder le contrôle de votre boutique.</p></div><div class="art-box">${ic("box")} ATOM Store · Gestion de stock</div></section><section class="login-main"><div class="login-box"><div class="brand"><img src="/icon.svg" alt=""><div><strong>ATOM Store</strong><small>GESTION DE STOCK</small></div></div><h2>Bienvenue.</h2><p>Connectez-vous à votre espace de gestion.</p><form id="login" class="form">${field("Adresse e-mail", "email", "", "email", 'required autocomplete="username"')}${field("Mot de passe", "password", "", "password", 'required autocomplete="current-password"')}<div class="modal-error" role="alert"></div><button class="btn primary" type="submit">Se connecter ${ic("arrow")}</button></form><p class="connection-note">Accès réservé aux comptes autorisés par votre administrateur.</p><p class="login-support">Besoin d’un accès ? Votre administrateur peut créer votre compte depuis les paramètres.</p></div></section></div>`;
+  app.innerHTML = `<div class="login"><section class="login-art"><div class="brand"><img src="/icon.svg" alt=""><div><strong>ATOM Store</strong><small>GESTION DE STOCK</small></div></div><div><div class="eyebrow" style="color:#a9bd93;margin-bottom:22px">CHAQUE PRODUIT COMPTE</div><h1>Votre stock.<br>En toute clarté.</h1><p>Réceptions, ventes et inventaires : un espace simple pour garder le contrôle de votre boutique.</p></div><div class="art-box">${ic("box")} ATOM Store · Gestion de stock</div></section><section class="login-main" id="main-content" tabindex="-1"><div class="login-box"><div class="brand"><img src="/icon.svg" alt=""><div><strong>ATOM Store</strong><small>GESTION DE STOCK</small></div></div><h2>Bienvenue.</h2><p>Connectez-vous à votre espace de gestion.</p><form id="login" class="form">${field("Adresse e-mail", "email", "", "email", 'required autocomplete="username"')}${field("Mot de passe", "password", "", "password", 'required autocomplete="current-password"')}<div class="modal-error" role="alert"></div><button class="btn primary" type="submit">Se connecter ${ic("arrow")}</button></form><p class="connection-note">Accès réservé aux comptes autorisés par votre administrateur.</p><p class="login-support">Besoin d’un accès ? Votre administrateur peut créer votre compte depuis les paramètres.</p></div></section></div>`;
 }
 const navigation = [
   ["dashboard", "Vue d’ensemble", "home"],
@@ -465,6 +474,7 @@ function navAllowed(n) {
 function render() {
   if (!db) return;
   const title = navigation.find((n) => n[0] === page)?.[1] || "ATOM Store";
+  document.title = `${title} · ATOM Store`;
   const primary = navigation
     .filter(navAllowed)
     .filter((n) => !["account", "settings", "audit"].includes(n[0]));
@@ -478,7 +488,7 @@ function render() {
           `<button data-action="nav" data-page="${n[0]}" class="${page === n[0] ? "active" : ""}" ${page === n[0] ? 'aria-current="page"' : ""}>${ic(n[2])}<span>${n[1]}</span></button>`,
       )
       .join("");
-  app.innerHTML = `<div class="layout"><aside class="sidebar"><div class="brand"><img src="/icon.svg" alt=""><div><strong>ATOM<span class="brand-dot"> Store</span></strong><small>GESTION DE STOCK</small></div></div><div class="shop-card"><span class="shop-avatar">${ic("box")}</span><div><strong>${esc(db.settings.shop)}</strong><small>${esc(roles[db.me.role])}</small></div></div><div class="nav-caption">ESPACE DE TRAVAIL</div><nav class="nav" aria-label="Navigation principale">${navButtons(primary)}</nav><div class="nav-caption secondary-caption">GESTION</div><nav class="nav" aria-label="Compte et configuration">${navButtons(secondary)}<button data-action="help">${ic("count")}<span>Aide & raccourcis</span></button></nav><div class="side-bottom"><div class="side-user"><span class="avatar">${esc(db.me.name.charAt(0).toUpperCase())}</span><div><strong>${esc(db.me.name)}</strong><small>${esc(roles[db.me.role])}</small></div></div><button class="logout-button" data-action="logout">${ic("logout")}Se déconnecter</button></div></aside><div class="workspace"><header class="top"><div class="top-title"><small>Bienvenue, ${esc(db.me.name.split(" ")[0])}</small><h1>${esc(page === "dashboard" ? db.settings.shop : title)}</h1></div><div class="top-tools"><form id="global-search" class="global-search">${ic("search")}<input name="q" type="search" placeholder="Rechercher un produit…" aria-label="Rechercher un produit"><kbd>↵</kbd></form><div class="top-user"><span class="avatar">${esc(db.me.name.charAt(0).toUpperCase())}</span><span><strong>${esc(db.me.name)}</strong><small>${esc(session.user.email)}</small></span></div><div class="sync ${navigator.onLine && !syncError ? "" : "off"}"><i></i><span>${navigator.onLine ? (syncError ? "À actualiser" : "À jour " + lastSync) : "Hors connexion"}</span></div>${action("alerts", "", "bell", 'aria-label="Alertes de stock"', `icon notification-button ${activeProducts().some((p) => p.qty - p.reserved <= p.minimum) ? "has-alert" : ""}`)}${action("refresh", "", "refresh", 'aria-label="Actualiser"', "icon")}${admin() ? action("nav", "", "settings", 'data-page="settings" aria-label="Paramètres"', "icon settings-shortcut") : ""}</div></header><main class="main"><div class="page-heading"><div><div class="eyebrow">VOTRE ESPACE DE GESTION</div><h2>${esc(title)}</h2></div><div class="today-label">${ic("calendar")}${esc(new Intl.DateTimeFormat("fr-FR", { timeZone: "Indian/Antananarivo", dateStyle: "long" }).format(new Date()))}</div></div>${pending ? `<div class="notice error">Une opération reste à confirmer. Reprenez-la pour éviter un double enregistrement. ${action("retry", "Reprendre", "refresh")}</div>` : ""}<div id="view">${views[page]()}</div><footer class="app-footer"><span>ATOM Store</span><span>Chaque produit compte.</span></footer></main></div><nav class="bottom-nav" aria-label="Navigation mobile">${[
+  app.innerHTML = `<div class="layout"><aside class="sidebar"><div class="brand"><img src="/icon.svg" alt=""><div><strong>ATOM<span class="brand-dot"> Store</span></strong><small>GESTION DE STOCK</small></div></div><div class="shop-card"><span class="shop-avatar">${ic("box")}</span><div><strong>${esc(db.settings.shop)}</strong><small>${esc(roles[db.me.role])}</small></div></div><div class="nav-caption">ESPACE DE TRAVAIL</div><nav class="nav" aria-label="Navigation principale">${navButtons(primary)}</nav><div class="nav-caption secondary-caption">GESTION</div><nav class="nav" aria-label="Compte et configuration">${navButtons(secondary)}<button data-action="help">${ic("count")}<span>Aide & raccourcis</span></button></nav><div class="side-bottom"><div class="side-user"><span class="avatar">${esc(db.me.name.charAt(0).toUpperCase())}</span><div><strong>${esc(db.me.name)}</strong><small>${esc(roles[db.me.role])}</small></div></div><button class="logout-button" data-action="logout">${ic("logout")}Se déconnecter</button></div></aside><div class="workspace"><header class="top"><div class="top-title"><small>Bienvenue, ${esc(db.me.name.split(" ")[0])}</small><h1>${esc(page === "dashboard" ? db.settings.shop : title)}</h1></div><div class="top-tools"><form id="global-search" class="global-search">${ic("search")}<input name="q" type="search" placeholder="Rechercher un produit…" aria-label="Rechercher un produit"><kbd>↵</kbd></form><div class="top-user"><span class="avatar">${esc(db.me.name.charAt(0).toUpperCase())}</span><span><strong>${esc(db.me.name)}</strong><small>${esc(session.user.email)}</small></span></div><div class="sync ${navigator.onLine && !syncError ? "" : "off"}"><i></i><span>${navigator.onLine ? (syncError ? "À actualiser" : "À jour " + lastSync) : "Hors connexion"}</span></div>${action("alerts", "", "bell", 'aria-label="Alertes de stock"', `icon notification-button ${activeProducts().some((p) => p.qty - p.reserved <= p.minimum) ? "has-alert" : ""}`)}${admin() ? action("nav", "", "settings", 'data-page="settings" aria-label="Paramètres"', "icon settings-shortcut") : ""}</div></header><main class="main" id="main-content" tabindex="-1"><div class="live-status" role="status" aria-live="polite"></div><div class="page-heading"><div><div class="eyebrow">VOTRE ESPACE DE GESTION</div><h2>${esc(title)}</h2></div><div class="today-label">${ic("calendar")}${esc(new Intl.DateTimeFormat("fr-FR", { timeZone: "Indian/Antananarivo", dateStyle: "long" }).format(new Date()))}</div></div>${pending ? `<div class="notice error">Une opération reste à confirmer. Reprenez-la pour éviter un double enregistrement. ${action("retry", "Reprendre", "refresh")}</div>` : ""}<div id="view">${views[page]()}</div><footer class="app-footer"><span>ATOM Store</span><span>Chaque produit compte.</span></footer></main></div><nav class="bottom-nav" aria-label="Navigation mobile">${[
     ["dashboard", "Accueil", "home"],
     ["products", "Stock", "box"],
     ["sale", "Vendre", "plus"],
@@ -487,10 +497,11 @@ function render() {
   ]
     .map(
       (n) =>
-        `<button data-action="${n[0] === "sale" ? "new-sale" : n[0] === "more" ? "more" : "nav"}" ${!["sale", "more"].includes(n[0]) ? `data-page="${n[0]}"` : ""} class="${page === n[0] ? "active " : ""}${n[0] === "sale" ? "new-sale" : ""}">${ic(n[2])}<span>${n[1]}</span></button>`,
+        `<button data-action="${n[0] === "sale" ? "new-sale" : n[0] === "more" ? "more" : "nav"}" ${!["sale", "more"].includes(n[0]) ? `data-page="${n[0]}"` : ""} ${page === n[0] ? 'aria-current="page"' : ""} class="${(page === n[0] || (n[0] === "more" && !["dashboard","products","orders"].includes(page))) ? "active " : ""}${n[0] === "sale" ? "new-sale" : ""}">${ic(n[2])}<span>${n[1]}</span></button>`,
     )
     .join("")}</nav></div>`;
   arrangeDashboard();
+  updateSyncStatus();
 }
 function arrangeDashboard() {
   const quick = $(".dashboard-quick"),
@@ -575,72 +586,31 @@ function monthlyChart(months) {
 }
 let dashboardPeriod = "month";
 function studioMetrics() {
-  const end = today(),
-    start =
-      dashboardPeriod === "week"
-        ? dayOf(new Date(Date.now() - 6 * 86400000))
-        : dashboardPeriod === "year"
-          ? end.slice(0, 4) + "-01-01"
-          : end.slice(0, 7) + "-01";
-  const inRange = (value) => {
-    const d = dayOf(value);
-    return d >= start && d <= end;
-  };
-  const payments = db.payments.filter((p) => inRange(p.created_at)),
-    expenses = db.expenses.filter((e) => inRange(e.created_at)),
-    reversals = db.expenses.filter(
-      (e) => e.voided && e.voided_at && inRange(e.voided_at),
-    );
-  const incoming = payments.reduce((v, p) => v + Number(p.amount), 0),
-    outgoing =
-      expenses.reduce((v, e) => v + Number(e.amount), 0) -
-      reversals.reduce((v, e) => v + Number(e.amount), 0);
-  return {
-    start,
-    end,
-    incoming,
-    outgoing,
-    net: incoming - outgoing,
-    payments,
-    expenses,
-    reversals,
-    inRange,
-  };
+  if (!admin()) return { series: [], categories: [], outgoing: 0 };
+  const metrics = db.metrics?.[dashboardPeriod];
+  if (!metrics) throw new Error("Les indicateurs serveur sont indisponibles.");
+  return metrics;
 }
+
 function studioChart(metrics) {
   if (!admin()) return monthlyChart(db.dashboard?.months || []);
-  const monthly = dashboardPeriod === "year",
-    keys = [];
-  let cursor = new Date(metrics.start + "T09:00:00Z"),
-    last = new Date(metrics.end + "T09:00:00Z");
-  while (cursor <= last) {
-    const key = cursor.toISOString().slice(0, monthly ? 7 : 10);
-    if (!keys.includes(key)) keys.push(key);
-    if (monthly) cursor.setUTCMonth(cursor.getUTCMonth() + 1, 1);
-    else cursor.setUTCDate(cursor.getUTCDate() + 1);
+  const monthly = dashboardPeriod === "year";
+  const grouped = new Map();
+  for (const row of metrics.series) {
+    const key = row.key.slice(0, monthly ? 7 : 10);
+    const v = grouped.get(key) || { key, incoming: 0, outgoing: 0 };
+    // Integer hundredths prevent cumulative floating-point rounding in the graph.
+    v.incoming += Math.round(Number(row.incoming) * 100);
+    v.outgoing += Math.round(Number(row.outgoing) * 100);
+    grouped.set(key, v);
   }
-  const series = keys.map((key) => ({ key, incoming: 0, outgoing: 0 }));
-  const match = (value) =>
-    series.find((s) => dayOf(value).slice(0, monthly ? 7 : 10) === s.key);
-  metrics.payments.forEach((p) => {
-    const s = match(p.created_at);
-    if (s) s.incoming += Number(p.amount);
-  });
-  metrics.expenses.forEach((e) => {
-    const s = match(e.created_at);
-    if (s) s.outgoing += Number(e.amount);
-  });
-  metrics.reversals.forEach((e) => {
-    const s = match(e.voided_at);
-    if (s) s.outgoing -= Number(e.amount);
-  });
+  const series = [...grouped.values()].map(v => ({ ...v, incoming: v.incoming / 100, outgoing: v.outgoing / 100 }));
   const width = 800,
-    height = 290,
-    left = 48,
-    bottom = 34,
-    zero = 200,
-    upper = 160,
-    lower = 48,
+    height = 370,
+    left = 58,
+    zero = 175,
+    upper = 135,
+    lower = 135,
     max = Math.max(
       1,
       ...series.flatMap((s) => [Math.abs(s.incoming), Math.abs(s.outgoing)]),
@@ -655,7 +625,7 @@ function studioChart(metrics) {
       : Math.abs(n) >= 1000
         ? Math.round(n / 1000) + "k"
         : String(Math.round(n));
-  for (let i = 0; i <= 3; i++) {
+  for (let i = -3; i <= 3; i++) {
     const y = zero - (upper * i) / 3;
     lines += `<line x1="${left}" y1="${y}" x2="790" y2="${y}" stroke="#edf0ed"/><text x="${left - 10}" y="${y + 4}" text-anchor="end">${compact((max * i) / 3)}</text>`;
   }
@@ -663,31 +633,24 @@ function studioChart(metrics) {
     const x = left + i * step + (step - bw) / 2,
       hi = (Math.abs(s.incoming) / max) * (s.incoming >= 0 ? upper : lower),
       ho = (Math.abs(s.outgoing) / max) * (s.outgoing >= 0 ? lower : upper);
-    bars += `<rect x="${x}" y="${zero - upper}" width="${bw}" height="${upper}" rx="6" fill="#f7f8f6"/><rect x="${x}" y="${s.incoming >= 0 ? zero - hi : zero}" width="${bw}" height="${hi}" rx="4" fill="url(#studio-green)"><title>${esc(s.key)} · Entrées nettes : ${money(s.incoming)}</title></rect><rect x="${x}" y="${s.outgoing >= 0 ? zero + 5 : zero - ho}" width="${bw}" height="${ho}" rx="4" fill="url(#studio-orange)"><title>${esc(s.key)} · Sorties nettes : ${money(s.outgoing)}</title></rect>`;
+    bars += `<rect x="${x}" y="${zero - upper}" width="${bw}" height="${upper}" rx="6" fill="#f7f8f6"/><rect x="${x}" y="${s.incoming >= 0 ? zero - hi : zero}" width="${bw}" height="${hi}" rx="4" fill="url(#studio-green)"><title>${esc(s.key)} · Entrées nettes : ${money(s.incoming)}</title></rect><rect x="${x}" y="${s.outgoing >= 0 ? zero : zero - ho}" width="${bw}" height="${ho}" rx="4" fill="url(#studio-orange)"><title>${esc(s.key)} · Sorties nettes : ${money(s.outgoing)}</title></rect>`;
     if (series.length <= 12 || i % 5 === 0 || i === series.length - 1)
-      bars += `<text x="${x + bw / 2}" y="278" text-anchor="middle">${monthly ? esc(monthName(s.key)) : s.key.slice(-2)}</text>`;
+      bars += `<text x="${x + bw / 2}" y="355" text-anchor="middle">${monthly ? esc(monthName(s.key)) : s.key.slice(-2)}</text>`;
   });
-  return `<svg class="studio-chart" viewBox="0 0 ${width} ${height}" role="img" aria-label="Entrées et sorties de caisse réelles, sur la période choisie"><defs><pattern id="studio-green" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(-35)"><rect width="6" height="6" fill="#a8d76c"/><rect width="2" height="6" fill="#b9e385"/></pattern><pattern id="studio-orange" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(-35)"><rect width="6" height="6" fill="#ffbd79"/><rect width="2" height="6" fill="#ffd1a0"/></pattern></defs>${lines}${bars}</svg>`;
+  return `<details class="chart-data"><summary>Voir les valeurs du graphique</summary><div class="table-wrap"><table><caption>Flux nets par ${monthly ? "mois" : "jour"} (Ar)</caption><thead><tr><th scope="col">Période</th><th scope="col">Entrées</th><th scope="col">Dépenses</th></tr></thead><tbody>${series.map(s => `<tr><th scope="row">${esc(s.key)}</th><td>${money(s.incoming)}</td><td>${money(s.outgoing)}</td></tr>`).join("")}</tbody></table></div></details><div class="chart-scroll" role="region" aria-label="Graphique des flux, défilement horizontal" tabindex="0"><svg class="studio-chart" viewBox="0 0 ${width} ${height}" role="img" aria-label="Entrées et sorties de caisse réelles, sur la période choisie"><defs><pattern id="studio-green" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(-35)"><rect width="6" height="6" fill="#a8d76c"/><rect width="2" height="6" fill="#b9e385"/></pattern><pattern id="studio-orange" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(-35)"><rect width="6" height="6" fill="#ffbd79"/><rect width="2" height="6" fill="#ffd1a0"/></pattern></defs>${lines}${bars}</svg></div>`;
 }
 function studioDashboard() {
   const products = activeProducts(),
-    physical = products.reduce((v, p) => v + p.qty, 0),
-    reserved = products.reduce((v, p) => v + p.reserved, 0),
-    available = physical - reserved,
+    physical = Number(db.stock.physical),
+    reserved = Number(db.stock.reserved),
+    available = Number(db.stock.available),
     low = products.filter((p) => p.qty - p.reserved <= p.minimum),
-    healthy = products.length
-      ? Math.round(((products.length - low.length) / products.length) * 100)
-      : 0,
+    healthy = db.stock.health ?? 0,
     m = studioMetrics();
-  const categoryTotals = new Map();
-  m.expenses.forEach((e) =>
-    categoryTotals.set(
-      e.category,
-      (categoryTotals.get(e.category) || 0) + Number(e.amount),
-    ),
-  );
-  const categoryRows = [...categoryTotals].sort((a, b) => b[1] - a[1]),
-    catSum = categoryRows.reduce((v, c) => v + c[1], 0);
+  const categoryRows = m.categories.map(c => [c.category, Number(c.amount)]),
+    catSum = Number(m.outgoing),
+    positiveCategories = categoryRows.filter(c => c[1] > 0),
+    positiveSum = positiveCategories.reduce((v,c) => v + c[1], 0);
   const history = admin()
     ? [
         ...db.payments.map((p) => ({
@@ -740,7 +703,7 @@ function studioDashboard() {
       ? [["stock-start", "Compter", "count", 'data-kind="inventory"']]
       : []),
   ];
-  return `<div class="studio-dashboard"><section class="studio-overview panel"><div class="studio-overview-chart"><div class="studio-card-head"><div><strong class="studio-balance">${admin() ? money(m.net) : number(available)}</strong><p>${admin() ? "Flux net de caisse" : "Unités disponibles"}</p></div>${admin() ? `<select id="dashboard-period" aria-label="Période du dashboard"><option value="week" ${dashboardPeriod === "week" ? "selected" : ""}>7 jours</option><option value="month" ${dashboardPeriod === "month" ? "selected" : ""}>Ce mois</option><option value="year" ${dashboardPeriod === "year" ? "selected" : ""}>Cette année</option></select>` : '<span class="period-pill">12 mois</span>'}</div><div class="studio-legend"><span><i></i>${admin() ? "Entrées" : "Livrés"}</span><span><i></i>${admin() ? "Dépenses" : "Réservés"}</span></div>${studioChart(m)}<small class="studio-chart-note">${admin() ? "Paiements et dépenses de la période, sans fonds d’ouverture." : "Quantités par mois de commande, sur les douze derniers mois."}</small></div><aside class="studio-overview-stats"><div><span>${admin() ? "Entrées nettes" : "Stock physique"}</span><strong>${admin() ? money(m.incoming) : number(physical)}</strong><small>${admin() ? "Encaissements − remboursements" : "Unités présentes"}</small></div><div><span>${admin() ? "Dépenses nettes" : "Stock réservé"}</span><strong>${admin() ? money(m.outgoing) : number(reserved)}</strong><small>${admin() ? "Paiements − corrections" : "À livrer aux clients"}</small></div><div><span>${admin() ? "Stock au coût moyen" : "Références actives"}</span><strong>${admin() ? money(products.reduce((v, p) => v + p.qty * Number(p.buy), 0)) : number(products.length)}</strong><small>${admin() ? "Valeur physique du stock" : "Dans le catalogue"}</small></div></aside></section><aside class="studio-shop panel"><div class="studio-card-head"><div><h2>Ma boutique</h2><p>Stock & actions rapides</p></div>${action("nav", "", "arrow", 'data-page="products" aria-label="Catalogue"', "icon")}</div><div class="studio-stock-card"><div><span>Stock disponible</span>${ic("box")}</div><strong>${number(available)}<small>unités</small></strong><div class="studio-stock-card-bottom"><span>${esc(db.settings.shop)}</span><span>${products.length} réf.</span></div><div class="card-pattern" aria-hidden="true"></div></div><div class="studio-actions">${actions.map(([a, l, i, extra]) => `<div>${action(a, "", i, extra + ' aria-label="' + l + '"', "icon")}<span>${l}</span></div>`).join("")}</div><div class="studio-contact-head"><h3>À réapprovisionner</h3>${badge(low.length + " réf.", "neutral")}</div><div class="studio-low-list">${
+  return `<div class="studio-dashboard"><section class="studio-overview panel"><div class="studio-overview-chart"><div class="studio-card-head"><div><strong class="studio-balance">${admin() ? money(m.net) : number(available)}</strong><p>${admin() ? "Flux net de caisse" : "Unités disponibles"}</p></div>${admin() ? `<select id="dashboard-period" aria-label="Période du dashboard"><option value="week" ${dashboardPeriod === "week" ? "selected" : ""}>7 jours</option><option value="month" ${dashboardPeriod === "month" ? "selected" : ""}>Ce mois</option><option value="year" ${dashboardPeriod === "year" ? "selected" : ""}>Cette année</option></select>` : '<span class="period-pill">12 mois</span>'}</div><div class="studio-legend"><span><i></i>${admin() ? "Entrées" : "Livrés"}</span><span><i></i>${admin() ? "Dépenses" : "Réservés"}</span>${!admin() ? "<span><i></i>Annulés</span>" : ""}</div>${studioChart(m)}<small class="studio-chart-note">${admin() ? "Paiements et dépenses de la période, sans fonds d’ouverture." : "Quantités par mois de commande, sur les douze derniers mois."}</small></div><aside class="studio-overview-stats"><div><span>${admin() ? "Entrées nettes" : "Stock physique"}</span><strong>${admin() ? money(m.incoming) : number(physical)}</strong><small>${admin() ? "Encaissements − remboursements" : "Unités présentes"}</small></div><div><span>${admin() ? "Dépenses nettes" : "Stock réservé"}</span><strong>${admin() ? money(m.outgoing) : number(reserved)}</strong><small>${admin() ? "Paiements − corrections" : "À livrer aux clients"}</small></div><div><span>${admin() ? "Stock au coût moyen" : "Références actives"}</span><strong>${admin() ? money(db.stock.value) : number(products.length)}</strong><small>${admin() ? "Valeur physique du stock" : "Dans le catalogue"}</small></div></aside></section><aside class="studio-shop panel"><div class="studio-card-head"><div><h2>Ma boutique</h2><p>Stock & actions rapides</p></div>${action("nav", "", "arrow", 'data-page="products" aria-label="Catalogue"', "icon")}</div><div class="studio-stock-card"><div><span>Stock disponible</span>${ic("box")}</div><strong>${number(available)}<small>unités</small></strong><div class="studio-stock-card-bottom"><span>${esc(db.settings.shop)}</span><span>${products.length} réf.</span></div><div class="card-pattern" aria-hidden="true"></div></div><div class="studio-actions">${actions.map(([a, l, i, extra]) => `<div>${action(a, "", i, extra + ' aria-label="' + l + '"', "icon")}<span>${l}</span></div>`).join("")}</div><div class="studio-contact-head"><h3>À réapprovisionner</h3>${badge(low.length + " réf.", "neutral")}</div><div class="studio-low-list">${
     low.length
       ? low
           .slice(0, 4)
@@ -750,19 +713,19 @@ function studioDashboard() {
           )
           .join("")
       : '<p class="muted">Aucune alerte de stock.</p>'
-  }</div></aside><section class="studio-stock-strip panel"><div class="studio-card-head"><div><h2>Disponibilité du stock</h2><p>Physique, réservé et disponible</p></div>${ic("box")}</div><div class="studio-stock-track"><span style="width:${physical ? (available / physical) * 100 : 0}%"></span></div><div class="studio-strip-labels"><strong>${number(available)} disponible(s)</strong><span>${number(reserved)} réservé(s)</span></div></section><section class="studio-tip panel"><div><h2>Chaque sortie compte.</h2><p>${admin() ? "Gardez une trace de vos achats et dépenses, puis enregistrez les marchandises reçues dans le stock." : "Vérifiez les disponibilités avant de préparer une nouvelle commande."}</p>${action(admin() ? "expense-purchase" : "new-sale", admin() ? "Enregistrer un achat" : "Nouvelle vente", "arrow", "", "text-button")}</div><div class="studio-tip-tiles" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div></section><section class="studio-analysis panel"><div class="studio-card-head"><div><h2>${admin() ? "Analyse des dépenses" : "Votre catalogue"}</h2><p>${admin() ? "Paiements bruts de la période" : "Stock actif"}</p></div>${ic("chart")}</div><strong class="studio-small-value">${admin() ? money(catSum) : number(products.length)}</strong><div class="studio-distribution">${admin() && catSum ? categoryRows.map((c, i) => `<span class="cat-${i % 5}" style="width:${(c[1] / catSum) * 100}%"></span>`).join("") : '<span class="cat-0" style="width:100%"></span>'}</div><div class="studio-analysis-list">${
+  }</div></aside><section class="studio-stock-strip panel"><div class="studio-card-head"><div><h2>Disponibilité du stock</h2><p>Physique, réservé et disponible</p></div>${ic("box")}</div><div class="studio-stock-track"><span style="width:${physical ? (available / physical) * 100 : 0}%"></span></div><div class="studio-strip-labels"><strong>${number(available)} disponible(s)</strong><span>${number(reserved)} réservé(s)</span></div></section><section class="studio-tip panel"><div><h2>Chaque sortie compte.</h2><p>${admin() ? "Gardez une trace de vos achats et dépenses, puis enregistrez les marchandises reçues dans le stock." : "Vérifiez les disponibilités avant de préparer une nouvelle commande."}</p>${action(admin() ? "expense-purchase" : "new-sale", admin() ? "Enregistrer un achat" : "Nouvelle vente", "arrow", "", "text-button")}</div><div class="studio-tip-tiles" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div></section><section class="studio-analysis panel"><div class="studio-card-head"><div><h2>${admin() ? "Analyse des dépenses" : "Votre catalogue"}</h2><p>${admin() ? "Dépenses − corrections de la période" : "Stock actif"}</p></div>${ic("chart")}</div><strong class="studio-small-value">${admin() ? money(catSum) : number(products.length)}</strong><div class="studio-distribution">${admin() && positiveSum ? positiveCategories.map((c, i) => `<span class="cat-${i % 5}" style="width:${(c[1] / positiveSum) * 100}%"></span>`).join("") : '<span class="cat-0" style="width:100%"></span>'}</div><div class="studio-analysis-list">${
     admin()
       ? categoryRows.length
         ? categoryRows
             .slice(0, 6)
             .map(
               (c, i) =>
-                `<div><span><i class="cat-${i % 5}"></i>${esc(c[0])}</span><strong>${Math.round((c[1] / catSum) * 100)}%</strong></div>`,
+                `<div><span><i class="cat-${i % 5}"></i>${esc(c[0])}</span><strong>${money(c[1])}</strong></div>`,
             )
             .join("")
         : '<p class="muted">Aucune dépense sur cette période.</p>'
       : `<div><span>Stock physique</span><strong>${number(physical)}</strong></div><div><span>Disponible</span><strong>${number(available)}</strong></div><div><span>Réservé</span><strong>${number(reserved)}</strong></div>`
-  }</div></section><section class="studio-health panel"><div class="studio-card-head"><div><h2>Santé du stock</h2><p>Références au-dessus du seuil d’alerte</p></div>${ic("target")}</div><div class="studio-gauge" style="--health:${healthy}"><svg viewBox="0 0 240 145" aria-hidden="true"><path d="M25 120a95 95 0 0 1 190 0" pathLength="100" fill="none" stroke="#f1f3ef" stroke-width="30"/><path d="M25 120a95 95 0 0 1 190 0" pathLength="100" fill="none" stroke="#a6d367" stroke-width="30" stroke-dasharray="${healthy} 100"/></svg><div><strong>${healthy}%</strong><span>des références actives</span></div></div><p>${low.length ? `${low.length} référence(s) à surveiller. Préparez le prochain réapprovisionnement.` : "Votre stock ne présente aucune alerte."}</p></section><section class="studio-top-products panel"><div class="studio-card-head"><div><h2>Produits à suivre</h2><p>Disponibilité actuelle</p></div>${action("nav", "", "arrow", 'data-page="products" aria-label="Catalogue"', "icon")}</div>${
+  }</div></section><section class="studio-health panel"><div class="studio-card-head"><div><h2>Santé du stock</h2><p>Références au-dessus du seuil d’alerte</p></div>${ic("target")}</div><div class="studio-gauge" style="--health:${healthy}"><svg viewBox="0 0 240 145" aria-hidden="true"><path d="M25 120a95 95 0 0 1 190 0" pathLength="100" fill="none" stroke="#f1f3ef" stroke-width="30"/><path d="M25 120a95 95 0 0 1 190 0" pathLength="100" fill="none" stroke="#a6d367" stroke-width="30" stroke-dasharray="${healthy} 100"/></svg><div><strong>${db.stock.health == null ? "—" : healthy + "%"}</strong><span>des références actives</span></div></div><p>${low.length ? `${low.length} référence(s) à surveiller. Préparez le prochain réapprovisionnement.` : products.length ? "Votre stock ne présente aucune alerte." : "Ajoutez un produit pour suivre la santé de votre stock."}</p></section><section class="studio-top-products panel"><div class="studio-card-head"><div><h2>Produits à suivre</h2><p>Disponibilité actuelle</p></div>${action("nav", "", "arrow", 'data-page="products" aria-label="Catalogue"', "icon")}</div>${
     products
       .slice(0, 4)
       .map(
@@ -803,7 +766,7 @@ const views = {
     return `<div class="toolbar"><div class="search">${ic("search")}<input id="search-contacts" type="search" value="${esc(query)}" placeholder="Nom ou téléphone…" aria-label="Rechercher un contact"></div>${action("new-contact", "Ajouter", "plus", "", "primary")}</div><div id="contacts-results">${contactResults(list)}</div>`;
   },
   finance() {
-    return `<section class="cash-entry panel"><div class="cash-entry-copy"><span class="eyebrow">DÉPENSES & SORTIES DE CAISSE</span><h2>Enregistrer l’argent sorti.</h2><p>Achat de marchandises, transport ou autre dépense : chaque paiement reste tracé dans votre caisse.</p></div><div class="cash-entry-actions">${action("expense-purchase", "Achat de marchandises", "box", "", "primary")}${action("expense", "Autre dépense", "plus", "", "soft")}</div></section><div class="toolbar finance-toolbar">${action("report-load", "Actualiser les chiffres", "chart")}${action("export-finance", "Exporter CSV", "down")}</div><div class="panel" style="margin-bottom:18px"><div class="panel-body report-filters"><label>Du<input type="date" id="report-from" value="${reportFrom}"></label><label>Au<input type="date" id="report-to" value="${reportTo}"></label>${action("report-load", "Appliquer", "check")}</div></div><div id="finance-results">${
+    return `<section class="cash-entry panel"><div class="cash-entry-copy"><span class="eyebrow">DÉPENSES & SORTIES DE CAISSE</span><h2>Enregistrer l’argent sorti.</h2><p>Achat de marchandises, transport ou autre dépense : chaque paiement reste tracé dans votre caisse.</p></div><div class="cash-entry-actions">${action("expense-purchase", "Achat de marchandises", "box", "", "primary")}${action("expense", "Autre dépense", "plus", "", "soft")}</div></section><div class="toolbar finance-toolbar">${action("export-finance", "Exporter CSV", "down")}</div><div class="panel" style="margin-bottom:18px"><div class="panel-body report-filters"><label>Du<input type="date" id="report-from" value="${reportFrom}"></label><label>Au<input type="date" id="report-to" value="${reportTo}"></label>${action("report-load", "Appliquer", "check")}</div></div><div id="finance-results">${
       reportData
         ? financeResults()
         : expenseHistory(
@@ -817,7 +780,7 @@ const views = {
     }</div>`;
   },
   settings() {
-    return `<div class="settings-sections"><section class="panel"><h2>La boutique</h2><div class="panel-body"><form id="settings-form" class="form">${field("Nom", "shop", db.settings.shop, "text", 'required maxlength="200"')}${field("Téléphone", "phone", db.settings.phone, "tel")}${field("Adresse", "address", db.settings.address)}<div class="modal-error" role="alert"></div><button class="btn primary" type="submit">Enregistrer</button></form></div></section><section class="panel"><h2>Équipe & autorisations</h2><div class="panel-body">${db.profiles.map((u) => `<div class="user-row"><div><strong>${esc(u.name)}</strong><small>${esc(u.email || "")}</small><small>${esc(roles[u.role])} · ${u.active ? "Actif" : "Désactivé"}</small></div>${u.id !== db.me.id ? action("edit-profile", "Modifier", "", `data-id="${u.id}"`) : badge("Vous")}</div>`).join("")}<div style="margin-top:15px">${action("create-team-user", "Créer un compte", "plus", "", "primary")}${action("new-profile", "Compte existant", "users", "", "soft")}</div><p class="form-hint" style="margin-top:12px">Créez ici un administrateur, gestionnaire ou vendeur avec son e-mail et un mot de passe initial. Les comptes sont prêts à se connecter, sans invitation e-mail. Seul un administrateur actif peut les créer.</p></div></section><section class="panel"><h2>Données & sauvegardes</h2><div class="panel-body form"><p class="help-text">Export complet des données métier, sans mots de passe. L’import initial accepte la sauvegarde de l’ancien HTML et exige une base vide.</p>${action("backup", "Exporter la sauvegarde", "down")}${action("import", "Importer l’ancienne sauvegarde", "up")}<p class="form-hint">La sauvegarde de cette version est un export d’archive. Elle ne remplace pas les sauvegardes PostgreSQL et ne se réimporte pas avec l’import historique.</p></div></section><section class="panel"><h2>Règles de fonctionnement</h2><div class="panel-body help-text"><p><strong>Stock :</strong> physique − réservé = disponible. Une commande non livrée réserve les produits.</p><p><strong>Réceptions :</strong> enregistrent le stock. Le paiement fournisseur se saisit séparément dans les dépenses.</p><p><strong>Annulation :</strong> retour total d’articles revendables et remboursement des sommes reçues. Pour les articles défectueux, enregistrez ensuite une sortie motivée.</p><p><strong>Connexion :</strong> aucune vente hors ligne. Actualisation automatique toutes les 30 secondes hors formulaire.</p></div></section></div>`;
+    return `<div class="settings-sections"><section class="panel"><h2>La boutique</h2><div class="panel-body"><form id="settings-form" class="form">${field("Nom", "shop", db.settings.shop, "text", 'required maxlength="200"')}${field("Téléphone", "phone", db.settings.phone, "tel")}${field("Adresse", "address", db.settings.address)}<div class="modal-error" role="alert"></div><button class="btn primary" type="submit">Enregistrer</button></form></div></section><section class="panel"><h2>Équipe & autorisations</h2><div class="panel-body">${db.profiles.map((u) => `<div class="user-row"><div><strong>${esc(u.name)}</strong><small>${esc(u.email || "")}</small><small>${esc(roles[u.role])} · ${u.active ? "Actif" : "Désactivé"}</small></div>${u.id !== db.me.id ? action("edit-profile", "Modifier", "", `data-id="${u.id}"`) : badge("Vous")}</div>`).join("")}<div style="margin-top:15px">${action("create-team-user", "Créer un compte", "plus", "", "primary")}${action("new-profile", "Compte existant", "users", "", "soft")}</div><p class="form-hint" style="margin-top:12px">Créez ici un administrateur, gestionnaire ou vendeur avec son e-mail et un mot de passe initial. Les comptes sont prêts à se connecter, sans invitation e-mail. Seul un administrateur actif peut les créer.</p></div></section><section class="panel"><h2>Données & sauvegardes</h2><div class="panel-body form"><p class="help-text">Export complet des données métier, sans mots de passe. L’import initial accepte la sauvegarde de l’ancien HTML et exige une base vide.</p>${action("backup", "Exporter la sauvegarde", "down")}${action("import", "Importer l’ancienne sauvegarde", "up")}<p class="form-hint">La sauvegarde de cette version est un export d’archive. Elle ne remplace pas les sauvegardes PostgreSQL et ne se réimporte pas avec l’import historique.</p></div></section><section class="panel"><h2>Règles de fonctionnement</h2><div class="panel-body help-text"><p><strong>Stock :</strong> physique − réservé = disponible. Une commande non livrée réserve les produits.</p><p><strong>Réceptions :</strong> enregistrent le stock. Le paiement fournisseur se saisit séparément dans les dépenses.</p><p><strong>Annulation :</strong> retour total d’articles revendables et remboursement des sommes reçues. Pour les articles défectueux, enregistrez ensuite une sortie motivée.</p><p><strong>Connexion :</strong> aucune vente hors ligne. Mises à jour en direct par SSE. Les saisies ouvertes sont conservées.</p></div></section></div>`;
   },
   audit() {
     const modules = [
@@ -867,10 +830,10 @@ const views = {
         "Factures A4/80 mm via navigateur; contrôle réel sur imprimante à effectuer.",
       ],
     ];
-    return `<section class="audit-intro panel"><div class="panel-body"><span class="eyebrow">AUDIT DE CODE · VERSION 1.4</span><h2>Un stock fiable, une utilisation plus simple.</h2><p>Cette synthèse distingue les fonctions présentes des évolutions nécessaires. Aucune suite de tests ni inspection visuelle navigateur n’a été exécutée, conformément à votre demande précédente.</p></div></section><div class="audit-grid">${modules.map(([title, status, detail]) => `<article class="panel audit-module"><h3>${esc(title)}</h3>${badge(status, status === "Opérationnel" ? "" : status === "À ajouter" ? "warn" : "neutral")}<p>${esc(detail)}</p></article>`).join("")}</div><section class="panel"><div class="panel-title"><h2>Priorités recommandées</h2></div><div class="panel-body help-text"><p><strong>P1 :</strong> ouverture/clôture de caisse, retours partiels, inventaires groupés, restauration des sauvegardes et configuration SMTP.</p><p><strong>P2 :</strong> commandes fournisseur, réception partielle, emplacements détaillés, exports XLSX et marge nette avec charges.</p><p><strong>P3 :</strong> multi-boutiques, transferts, SAV/garanties, scan caméra et travail hors connexion avec gestion des conflits.</p><p>Le rapport complet est conservé dans le dépôt GitHub : AUDIT_FONCTIONNEL.md.</p></div></section>`;
+    return `<section class="audit-intro panel"><div class="panel-body"><span class="eyebrow">AUDIT DE CODE · VERSION 1.5</span><h2>Un stock fiable, une utilisation plus simple.</h2><p>Cette synthèse distingue les fonctions présentes des évolutions nécessaires. Revue du code, des calculs SQL et de l’accessibilité. La connexion a été inspectée visuellement; les pages protégées restent à vérifier avec une session autorisée. Aucune suite de tests fonctionnels n’a été exécutée.</p></div></section><div class="audit-grid">${modules.map(([title, status, detail]) => `<article class="panel audit-module"><h3>${esc(title)}</h3>${badge(status, status === "Opérationnel" ? "" : status === "À ajouter" ? "warn" : "neutral")}<p>${esc(detail)}</p></article>`).join("")}</div><section class="panel"><div class="panel-title"><h2>Priorités recommandées</h2></div><div class="panel-body help-text"><p><strong>P1 :</strong> ouverture/clôture de caisse, retours partiels, inventaires groupés, restauration des sauvegardes et configuration SMTP.</p><p><strong>P2 :</strong> commandes fournisseur, réception partielle, emplacements détaillés, exports XLSX et marge nette avec charges.</p><p><strong>P3 :</strong> multi-boutiques, transferts, SAV/garanties, scan caméra et travail hors connexion avec gestion des conflits.</p><p>Le rapport complet est conservé dans le dépôt GitHub : AUDIT_FONCTIONNEL.md.</p></div></section>`;
   },
   account() {
-    return `<section class="panel" style="max-width:540px"><div class="panel-body form"><h2>${esc(db.me.name)}</h2><p class="muted">${esc(session.user.email)} · ${esc(roles[db.me.role])}</p><form id="password-form" class="form">${field("Mot de passe actuel", "current", "", "password", 'required autocomplete="current-password"')}${field("Nouveau mot de passe", "password", "", "password", 'required minlength="10" autocomplete="new-password"')}${field("Confirmer le nouveau mot de passe", "confirm", "", "password", 'required minlength="10" autocomplete="new-password"')}<div class="modal-error" role="alert"></div><button class="btn primary" type="submit">Changer le mot de passe</button></form>${action("logout", "Se déconnecter", "logout", "", "danger")}<p class="form-hint">ATOM Store 1.4 · Les dates suivent le fuseau horaire de Madagascar.</p></div></section>`;
+    return `<section class="panel" style="max-width:540px"><div class="panel-body form"><h2>${esc(db.me.name)}</h2><p class="muted">${esc(session.user.email)} · ${esc(roles[db.me.role])}</p><form id="password-form" class="form">${field("Mot de passe actuel", "current", "", "password", 'required autocomplete="current-password"')}${field("Nouveau mot de passe", "password", "", "password", 'required minlength="10" autocomplete="new-password"')}${field("Confirmer le nouveau mot de passe", "confirm", "", "password", 'required minlength="10" autocomplete="new-password"')}<div class="modal-error" role="alert"></div><button class="btn primary" type="submit">Changer le mot de passe</button></form>${action("logout", "Se déconnecter", "logout", "", "danger")}<p class="form-hint">ATOM Store 1.5 · Les dates suivent le fuseau horaire de Madagascar.</p></div></section>`;
   },
 };
 function productResults() {
@@ -1062,7 +1025,7 @@ function orderDetail(id) {
   if (!o) return;
   openModal(
     "Commande " + no(o),
-    `<div class="form"><div class="totals"><div><span>Client</span><strong>${esc(o.client)}</strong></div><div><span>Total</span><strong>${money(o.total)}</strong></div><div><span>Reçu net</span><strong>${money(o.paid)}</strong></div><div class="grand"><span>Reste à payer</span><span>${money(Math.max(0, o.total - o.paid))}</span></div></div><div class="card-tags">${badge(o.fulfillment === "reserved" ? "Réservée" : o.fulfillment === "delivered" ? "Livrée" : "Annulée")}</div>${o.items.map((i) => `<div class="list-row" style="padding:10px 0"><div><strong>${esc(i.name)}</strong><small>${i.qty} × ${money(i.price)}</small></div><strong>${money(i.qty * i.price)}</strong></div>`).join("")}${o.note ? `<p class="help-text invoice-note">${esc(o.note)}</p>` : ""}<div class="modal-error" role="alert"></div>${o.fulfillment !== "cancelled" && o.paid < o.total ? action("payment", "Recevoir un paiement", "wallet", `data-id="${esc(id)}"`, "primary") : ""}${o.fulfillment === "reserved" ? action("deliver", "Confirmer la livraison", "check", `data-id="${esc(id)}"`) : ""}${action("invoice", "Facture / impression", "print", `data-id="${esc(id)}"`)}${admin() && o.fulfillment !== "cancelled" ? action("cancel-order", "Annuler / retour total", "", `data-id="${esc(id)}"`, "danger") : ""}</div>`,
+    `<div class="form"><div class="totals"><div><span>Client</span><strong>${esc(o.client)}</strong></div><div><span>Total</span><strong>${money(o.total)}</strong></div><div><span>Reçu net</span><strong>${money(o.paid)}</strong></div><div class="grand"><span>Reste à payer</span><span>${money(o.fulfillment === "cancelled" ? 0 : Math.max(0, o.total - o.paid))}</span></div></div><div class="card-tags">${badge(o.fulfillment === "reserved" ? "Réservée" : o.fulfillment === "delivered" ? "Livrée" : "Annulée")}</div>${o.items.map((i) => `<div class="list-row" style="padding:10px 0"><div><strong>${esc(i.name)}</strong><small>${i.qty} × ${money(i.price)}</small></div><strong>${money(i.qty * i.price)}</strong></div>`).join("")}${o.note ? `<p class="help-text invoice-note">${esc(o.note)}</p>` : ""}<div class="modal-error" role="alert"></div>${o.fulfillment !== "cancelled" && o.paid < o.total ? action("payment", "Recevoir un paiement", "wallet", `data-id="${esc(id)}"`, "primary") : ""}${o.fulfillment === "reserved" ? action("deliver", "Confirmer la livraison", "check", `data-id="${esc(id)}"`) : ""}${action("invoice", "Facture / impression", "print", `data-id="${esc(id)}"`)}${admin() && o.fulfillment !== "cancelled" ? action("cancel-order", "Annuler / retour total", "", `data-id="${esc(id)}"`, "danger") : ""}</div>`,
   );
 }
 function paymentForm(id) {
@@ -1089,7 +1052,7 @@ function cancelForm(id) {
 }
 function invoiceHtml(o) {
   const s = o.company?.shop ? o.company : db.settings;
-  return `<article class="invoice"><div class="invoice-head"><div><h2>${esc(s.shop)}</h2><p>${esc(s.address)}<br>${esc(s.phone)}</p></div><div><strong>FACTURE ${esc(no(o))}</strong><p>${date(o.created_at)}<br>${esc(o.fulfillment === "cancelled" ? "ANNULÉE" : o.paid >= o.total ? "PAYÉE" : "PAIEMENT PARTIEL / EN ATTENTE")}<br>${esc(o.fulfillment === "delivered" ? "Livrée" : o.fulfillment === "reserved" ? "Non livrée · stock réservé" : "Commande annulée")}</p></div></div><div class="invoice-client"><strong>${esc(o.client)}</strong><p>${esc(o.phone)}${o.address ? "<br>" + esc(o.address) : ""}</p></div><table><thead><tr><th>Article</th><th class="right">Qté</th><th class="right">P.U.</th><th class="right">Total</th></tr></thead><tbody>${o.items.map((i) => `<tr><td>${esc(i.name)}${i.serial ? "<br>S/N " + esc(i.serial) : ""}</td><td class="right">${i.qty}</td><td class="right">${money(i.price)}</td><td class="right">${money(i.qty * i.price)}</td></tr>`).join("")}</tbody></table><div class="invoice-total"><div><span>Sous-total</span><span>${money(o.subtotal)}</span></div><div><span>Remise</span><span>− ${money(o.discount)}</span></div><div><span>Livraison</span><span>${money(o.delivery)}</span></div><div class="grand"><span>Total</span><span>${money(o.total)}</span></div><div><span>Reçu net</span><span>${money(o.paid)}</span></div><div><strong>Reste à payer</strong><strong>${o.fulfillment === "cancelled" ? money(0) : money(Math.max(0, o.total - o.paid))}</strong></div></div><p class="invoice-note">${esc(o.note)}</p><p style="text-align:center;margin-top:25px">Merci pour votre confiance.<br>${esc(s.shop)}</p></article>`;
+  return `<article class="invoice"><div class="invoice-head"><div><h2>${esc(s.shop)}</h2><p>${esc(s.address)}<br>${esc(s.phone)}</p></div><div><strong>FACTURE ${esc(no(o))}</strong><p>${date(o.created_at)}<br>${esc(o.fulfillment === "cancelled" ? "ANNULÉE" : o.paid >= o.total ? "PAYÉE" : "PAIEMENT PARTIEL / EN ATTENTE")}<br>${esc(o.fulfillment === "delivered" ? "Livrée" : o.fulfillment === "reserved" ? "Non livrée · stock réservé" : "Commande annulée")}</p></div></div><div class="invoice-client"><strong>${esc(o.client)}</strong><p>${esc(o.phone)}${o.address ? "<br>" + esc(o.address) : ""}</p></div><table><thead><tr><th scope="col">Article</th><th scope="col" class="right">Qté</th><th scope="col" class="right">P.U.</th><th scope="col" class="right">Total</th></tr></thead><tbody>${o.items.map((i) => `<tr><td>${esc(i.name)}${i.serial ? "<br>S/N " + esc(i.serial) : ""}</td><td class="right">${i.qty}</td><td class="right">${money(i.price)}</td><td class="right">${money(i.qty * i.price)}</td></tr>`).join("")}</tbody></table><div class="invoice-total"><div><span>Sous-total</span><span>${money(o.subtotal)}</span></div><div><span>Remise</span><span>− ${money(o.discount)}</span></div><div><span>Livraison</span><span>${money(o.delivery)}</span></div><div class="grand"><span>Total</span><span>${money(o.total)}</span></div><div><span>Reçu net</span><span>${money(o.paid)}</span></div><div><strong>Reste à payer</strong><strong>${o.fulfillment === "cancelled" ? money(0) : money(Math.max(0, o.total - o.paid))}</strong></div></div><p class="invoice-note">${esc(o.note)}</p><p style="text-align:center;margin-top:25px">Merci pour votre confiance.<br>${esc(s.shop)}</p></article>`;
 }
 function showInvoice(id) {
   const o = getO(id);
@@ -1101,57 +1064,17 @@ function showInvoice(id) {
 }
 function financeResults() {
   const d = reportData;
-  const within = (x) => {
-    const day = dayOf(x);
-    return day >= reportFrom && day <= reportTo;
-  };
-  const orders = d.orders.filter(
-    (o) => o.delivered_at && within(o.delivered_at),
-  );
-  const returns = d.orders.filter(
-    (o) =>
-      o.delivered_at &&
-      o.fulfillment === "cancelled" &&
-      o.cancelled_at &&
-      within(o.cancelled_at),
-  );
-  const payments = d.payments.filter((p) => within(p.created_at));
-  const expenses = d.expenses.filter((e) => within(e.created_at));
-  const reversals = d.expenses.filter(
-    (e) => e.voided && e.voided_at && within(e.voided_at),
-  );
-  const sales =
-    orders.reduce((s, o) => s + Number(o.subtotal) - Number(o.discount), 0) -
-    returns.reduce((s, o) => s + Number(o.subtotal) - Number(o.discount), 0);
-  const costOf = (o) => o.items.reduce((v, i) => v + Number(i.buy) * i.qty, 0);
-  const cost =
-    orders.reduce((s, o) => s + costOf(o), 0) -
-    returns.reduce((s, o) => s + costOf(o), 0);
-  const receipts = payments.reduce((s, p) => s + Number(p.amount), 0);
-  const spent =
-    expenses.reduce((s, e) => s + Number(e.amount), 0) -
-    reversals.reduce((s, e) => s + Number(e.amount), 0);
-  const balances = PAY.map((mode) => ({
-    mode,
-    in: payments
-      .filter((p) => p.mode === mode)
-      .reduce((s, p) => s + Number(p.amount), 0),
-    out:
-      expenses
-        .filter((e) => e.mode === mode)
-        .reduce((s, e) => s + Number(e.amount), 0) -
-      reversals
-        .filter((e) => e.mode === mode)
-        .reduce((s, e) => s + Number(e.amount), 0),
-  }));
-  return `<div class="kpis">${kpi("Ventes nettes livrées", money(sales), "Remises et retours déduits", true)}${kpi("Marge brute", money(sales - cost), "Ventes − coût des produits")}${kpi("Encaissements nets", money(receipts), "Inclut acomptes et frais livraison")}${kpi("Décaissements nets", money(spent), "Dépenses − corrections")}</div><div class="notice" style="margin-top:18px">Les dépenses diminuent le flux de caisse du moyen de paiement choisi. La marge brute n’est pas le bénéfice net; les flux sont calculés sans solde d’ouverture.</div><section class="panel"><div class="panel-title"><h2>Flux par moyen de paiement</h2></div><div class="table-wrap"><table><thead><tr><th>Moyen</th><th class="right">Entrées nettes</th><th class="right">Dépenses</th><th class="right">Flux net</th></tr></thead><tbody>${balances.map((b) => `<tr><td>${esc(b.mode)}</td><td class="right">${money(b.in)}</td><td class="right">${money(b.out)}</td><td class="right">${money(b.in - b.out)}</td></tr>`).join("")}</tbody></table></div></section>${expenseHistory(expenses, "Dépenses de la période")}`;
+  const { sales, incoming: receipts, outgoing: spent, balances } = d;
+  const expenses = d.expenses.filter(e => dayOf(e.created_at) >= d.from && dayOf(e.created_at) <= d.to);
+  const corrections = d.expenses.filter(e => e.voided && e.voided_at && dayOf(e.voided_at) >= d.from && dayOf(e.voided_at) <= d.to);
+  return `<div class="kpis">${kpi("Ventes nettes livrées", money(sales), "Remises et retours déduits", true)}${kpi("Marge brute", money(d.margin), "Ventes − coût des produits")}${kpi("Encaissements nets", money(receipts), "Inclut acomptes et frais livraison")}${kpi("Décaissements nets", money(spent), "Dépenses − corrections")}</div><div class="notice" style="margin-top:18px">Les dépenses diminuent le flux de caisse du moyen de paiement choisi. La marge brute n’est pas le bénéfice net; les flux sont calculés sans solde d’ouverture.</div><section class="panel"><div class="panel-title"><h2>Flux par moyen de paiement</h2></div><div class="table-wrap"><table><thead><tr><th scope="col">Moyen</th><th scope="col" class="right">Entrées nettes</th><th scope="col" class="right">Dépenses</th><th scope="col" class="right">Flux net</th></tr></thead><tbody>${balances.map((b) => `<tr><td>${esc(b.mode)}</td><td class="right">${money(b.in)}</td><td class="right">${money(b.out)}</td><td class="right">${money(b.net)}</td></tr>`).join("")}</tbody></table></div></section>${expenseHistory(expenses, "Dépenses de la période")}${corrections.length ? `<section class="panel"><div class="panel-title"><h2>Corrections de la période</h2></div><div class="panel-body">${corrections.map(e => `<div class="list-row"><div><strong>${esc(e.label)}</strong><small>${date(e.voided_at)} · ${esc(e.mode)}</small></div><strong>+ ${money(e.amount)}</strong></div>`).join("")}</div></section>` : ""}`;
 }
 async function expenseSaved() {
   if (page === "finance") {
     try {
       await reportLoad();
     } catch {
-      notify("Dépense enregistrée. Actualisez les chiffres de caisse.", true);
+      notify("Dépense enregistrée. Synchronisation de la caisse en attente.", true);
       return;
     }
   }
@@ -1300,7 +1223,7 @@ async function createTeamAccount(f) {
       render();
     } catch {
       notify(
-        "Compte créé. Actualisez pour retrouver la liste des utilisateurs.",
+        "Compte créé. Synchronisation de l’équipe en attente.",
         true,
       );
       return;
@@ -1357,15 +1280,22 @@ function csv(name, rows) {
     .join("\r\n");
   download(name, "\uFEFF" + text, "text/csv;charset=utf-8");
 }
+let reportRequest = 0;
 async function reportLoad() {
   if (!admin()) return;
   const from = $("#report-from")?.value || reportFrom,
     to = $("#report-to")?.value || reportTo;
   if (!from || !to || from > to)
     throw new Error("Choisissez une période valide.");
-  reportFrom = from;
-  reportTo = to;
-  reportData = await fetchState(true);
+  const request = ++reportRequest;
+  const uid = session?.user.id;
+  const { data, error } = await client.rpc("atom_report", { p_from: from, p_to: to });
+  if (error) throw error;
+  if (request !== reportRequest || session?.user.id !== uid) return;
+  reportFrom = data.from;
+  reportTo = data.to;
+  reportData = data;
+  document.querySelectorAll(".report-filters [data-draft]").forEach(el => delete el.dataset.draft);
   if (page === "finance" && $("#finance-results"))
     $("#finance-results").innerHTML = financeResults();
 }
@@ -1442,6 +1372,7 @@ const clickActions = {
     render();
     window.scrollTo(0, 0);
     await refresh();
+    $("#main-content")?.focus({ preventScroll: true });
     if (next === "finance" && db && page === "finance") {
       try {
         await reportLoad();
@@ -1450,7 +1381,7 @@ const clickActions = {
       }
     }
   },
-  refresh: () => refresh(),
+  refresh: async () => { await refresh(); startEvents(); },
   async logout() {
     if (
       pending &&
@@ -1606,7 +1537,7 @@ const clickActions = {
     ]);
   },
   async "export-finance"() {
-    if (!reportData) await reportLoad();
+    if (!reportData || document.querySelector(".report-filters [data-draft]")) await reportLoad();
     csv("atom-flux-" + reportFrom + "-" + reportTo + ".csv", [
       [
         "Type",
@@ -1738,6 +1669,7 @@ const forms = {
     session = data.session;
     loadPending();
     await refresh();
+    startEvents();
   },
   async "product-form"(f) {
     const d = Object.fromEntries(new FormData(f));
@@ -1836,6 +1768,7 @@ const forms = {
     });
     if (error) throw error;
     f.reset();
+    dirtyForms.delete(f);
     notify("Mot de passe modifié.");
   },
 };
@@ -1846,7 +1779,7 @@ document.addEventListener("click", async (e) => {
     await clickActions[b.dataset.action]?.(b);
   } catch (err) {
     const el = modal.open ? $(".modal-error", modal) : null;
-    if (el) el.textContent = errorText(err);
+    if (el) { el.textContent = errorText(err); el.tabIndex = -1; el.focus(); }
     else notify(errorText(err), true);
   }
 });
@@ -1863,7 +1796,7 @@ document.addEventListener("submit", async (e) => {
     await handler(f);
   } catch (err) {
     const el = $(".modal-error", f);
-    if (el) el.textContent = errorText(err);
+    if (el) { el.textContent = errorText(err); el.tabIndex = -1; el.focus(); }
     else notify(errorText(err), true);
   } finally {
     delete f.dataset.submitting;
@@ -1944,47 +1877,132 @@ window.addEventListener("afterprint", () => {
   document.body.classList.remove("ticket");
   $("#print-root").innerHTML = "";
 });
-window.addEventListener("online", () => {
-  if (db && !modal.open) render();
-  refresh();
-});
-window.addEventListener("offline", () => {
-  if (db && !modal.open) render();
-  notify("Hors connexion : les opérations nécessitent Internet.", true);
-});
-window.addEventListener("focus", () => {
-  if (
-    session &&
-    !modal.open &&
-    !busy &&
-    !document.activeElement?.closest("form")
-  )
-    refresh();
-});
-let polling = false;
-setInterval(async () => {
-  if (
-    polling ||
-    !session ||
-    modal.open ||
-    busy ||
-    document.visibilityState !== "visible" ||
-    !navigator.onLine ||
-    query ||
-    ["settings", "account"].includes(page)
-  )
-    return;
-  polling = true;
+// Fetch-based SSE keeps the bearer token in headers, never in URLs/history.
+let eventAbort = null, eventTimer, eventGeneration = 0, eventDelay = 1000;
+let eventRevision = null, eventDay = null, eventConnected = false, applyingEvents = false;
+const dirtyForms = new WeakSet();
+function updateSyncStatus() {
+  const el = $('.sync');
+  if (!el) return;
+  const waiting = eventRevision !== null && (eventRevision > db?.settings.revision || (eventDay && eventDay !== db?.server_day));
+  el.classList.toggle('off', !navigator.onLine || syncError || !eventConnected);
+  el.setAttribute('role', 'status');
+  const text = $('span', el);
+  const label = !navigator.onLine ? 'Hors connexion' : syncError ? 'Reconnexion…' : waiting ? 'Mise à jour en attente de fin de saisie' : eventConnected ? 'En direct' : 'Connexion au direct…';
+  if (text && text.textContent !== label) text.textContent = label;
+  const mobile = $('.live-status');
+  if (mobile && mobile.textContent !== label) mobile.textContent = label;
+}
+function hasOpenDraft() {
+  return modal.open || busy || !!document.querySelector(".report-filters [data-draft]") || !!document.activeElement?.closest('input,textarea,select,form') || [...document.forms].some(f => dirtyForms.has(f));
+}
+async function applyEvents() {
+  updateSyncStatus();
+  if (applyingEvents || refreshing || !session || !db || hasOpenDraft() || document.visibilityState !== 'visible' || !navigator.onLine || eventRevision === null || (eventRevision <= db.settings.revision && (!eventDay || eventDay === db.server_day))) return;
+  applyingEvents = true;
   try {
-    const { data, error } = await client.rpc("atom_revision");
-    if (error) throw error;
-    if (data !== db?.settings.revision && !modal.open && !busy) await refresh();
-  } catch (e) {
-    notify(errorText(e), true);
-  } finally {
-    polling = false;
+    // Preserve the focused keyboard control when replacing a view.
+    const active = document.activeElement;
+    const focusKey = active?.dataset?.action ? { action: active.dataset.action, page: active.dataset.page, id: active.dataset.id } : null;
+    await refresh();
+    if (db && page === 'finance') await reportLoad();
+    if (focusKey && !modal.open) {
+      const candidate = [...document.querySelectorAll('[data-action]')].find(el => el.dataset.action === focusKey.action && el.dataset.page === focusKey.page && el.dataset.id === focusKey.id);
+      candidate?.focus({ preventScroll: true });
+    }
+  } catch { syncError = true; }
+  finally {
+    applyingEvents = false;
+    updateSyncStatus();
+    if (db && !syncError && !hasOpenDraft() && (eventRevision > db.settings.revision || (eventDay && eventDay !== db.server_day))) setTimeout(applyEvents, 150);
   }
-}, 30000);
+}
+function stopEvents() {
+  ++eventGeneration;
+  clearTimeout(eventTimer);
+  eventAbort?.abort();
+  eventAbort = null;
+  eventConnected = false;
+}
+function startEvents() {
+  stopEvents();
+  if (!session || !navigator.onLine || document.visibilityState !== 'visible') return;
+  const generation = eventGeneration;
+  const controller = new AbortController();
+  eventAbort = controller;
+  const run = async () => {
+    let watchdog = setTimeout(() => controller.abort(), 45000);
+    try {
+      const { data, error } = await client.auth.getSession();
+      if (error || !data.session) throw error || new Error('Session expirée');
+      if (generation !== eventGeneration) return;
+      const response = await fetch(`${url}/functions/v1/events`, {
+        headers: { Authorization: `Bearer ${data.session.access_token}`, apikey: key, Accept: 'text/event-stream' },
+        signal: controller.signal, cache: 'no-store',
+      });
+      if (!response.ok || !response.body || !response.headers.get('content-type')?.includes('text/event-stream')) throw new Error('Direct indisponible');
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+      while (generation === eventGeneration) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        clearTimeout(watchdog);
+        watchdog = setTimeout(() => controller.abort(), 45000);
+        buffer += decoder.decode(value, { stream: true }).replace(/\r\n/g, '\n');
+        if (buffer.length > 65536) throw new Error('Événement invalide');
+        let boundary;
+        while ((boundary = buffer.indexOf('\n\n')) >= 0) {
+          const block = buffer.slice(0, boundary); buffer = buffer.slice(boundary + 2);
+          const event = block.split('\n').find(line => line.startsWith('event:'))?.slice(6).trim();
+          const raw = block.split('\n').filter(line => line.startsWith('data:')).map(line => line.slice(5).trimStart()).join('\n');
+          if (event === 'denied') { await refresh(); throw new Error('Accès révoqué'); }
+          if (event === 'ready' || event === 'change') {
+            const payload = JSON.parse(raw);
+            if (!Number.isSafeInteger(payload.revision) || payload.revision < 0) throw new Error('Révision invalide');
+            eventRevision = Math.max(eventRevision ?? 0, payload.revision);
+            eventDay = payload.day || null;
+            eventConnected = true; syncError = false; eventDelay = 1000;
+            void applyEvents();
+          }
+        }
+      }
+    } catch (e) {
+      if (generation !== eventGeneration || controller.signal.aborted) return;
+      syncError = true;
+    } finally {
+      clearTimeout(watchdog);
+      controller.abort(); // Closes any reader left after a protocol/network error.
+      if (generation === eventGeneration) {
+        eventConnected = false;
+        updateSyncStatus();
+        if (session && navigator.onLine && document.visibilityState === 'visible') {
+          eventTimer = setTimeout(startEvents, eventDelay + Math.random() * 500);
+          eventDelay = Math.min(30000, eventDelay * 2);
+        }
+      }
+    }
+  };
+  void run();
+}
+document.addEventListener('input', e => {
+  if (['report-from','report-to'].includes(e.target.id)) e.target.dataset.draft = '1';
+  const f = e.target.closest('form');
+  if (f && !['global-search','login'].includes(f.id)) dirtyForms.add(f);
+});
+document.addEventListener('focusout', () => setTimeout(applyEvents, 0));
+modal.addEventListener('close', () => setTimeout(applyEvents, 0));
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') { startEvents(); void applyEvents(); }
+  else stopEvents();
+});
+window.addEventListener('online', () => { startEvents(); void applyEvents(); });
+window.addEventListener('offline', () => {
+  stopEvents(); updateSyncStatus();
+  notify('Hors connexion : les opérations nécessitent Internet.', true);
+});
+window.addEventListener('pagehide', stopEvents);
+
 async function start() {
   if (!configured) {
     app.innerHTML = `<div class="login-main" style="min-height:100dvh"><div class="login-box"><div class="brand" style="display:flex"><img src="/icon.svg" alt=""><strong>ATOM Store</strong></div><h2>Configuration requise</h2><p>Ajoutez VITE_SUPABASE_URL et VITE_SUPABASE_PUBLISHABLE_KEY dans les variables Vercel, puis redéployez. Utilisez uniquement la clé publique publishable, jamais une clé secrète.</p><p>Exécutez aussi supabase/INSTALL.sql et autorisez votre compte comme indiqué dans le guide fourni.</p></div></div>`;
@@ -1998,22 +2016,31 @@ async function start() {
   if (session) {
     loadPending();
     await refresh();
+    startEvents();
   } else loginView();
   client.auth.onAuthStateChange((event, newSession) => {
     if (event === "SIGNED_OUT") {
+      stopEvents();
+      eventRevision = null;
+      eventDay = null;
       session = null;
       db = null;
       pending = null;
+      reportData = null;
+      cart = [];
+      page = "dashboard";
       modal.close();
       loginView();
-    } else if (event === "TOKEN_REFRESHED") session = newSession;
+    } else if (event === "TOKEN_REFRESHED") { session = newSession; setTimeout(startEvents, 0); }
     else if (
       event === "SIGNED_IN" &&
       session?.user.id !== newSession?.user.id
     ) {
       session = newSession;
       loadPending();
-      setTimeout(() => refresh(), 0);
+      eventRevision = null;
+      eventDay = null;
+      setTimeout(async () => { await refresh(); startEvents(); }, 0);
     }
   });
 }

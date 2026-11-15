@@ -1,0 +1,47 @@
+# ATOM Store 1.5 — audit UX/UI, accessibilité et chiffres
+
+15 novembre 2026. Audit du code de toutes les vues, de la chaîne API et des requêtes de calcul. Inspection visuelle du login desktop; les écrans authentifiés et leur rendu mobile nécessitent encore une session autorisée. Aucune suite de tests fonctionnels, vente fictive ni création de compte de test. Compilation Vite et lectures SQL de cohérence sur les données existantes effectuées. Ce rapport ne constitue pas une certification WCAG.
+
+## Corrections livrées
+
+| Sujet | Constat | Correction |
+|---|---|---|
+| Typographie | Métadonnées de 7 à 11 px et règles mobiles contradictoires | Inter variable auto-hébergée, texte écran de 12 px minimum, contenu courant 13–16 px, champs 16 px, titres 18–34 px selon leur niveau |
+| Contraste | Textes vert pâle et états orange peu lisibles | Texte principal #202a22, secondaire #596456, erreurs #922424 sur fond clair, bouton principal sombre/blanc |
+| Navigation clavier | Focus peu contrasté, nom du champ mot de passe pollué par son bouton | Focus bleu 3 px, lien d’évitement, labels explicites, bouton avec aria-controls et aria-pressed, focus sur erreurs |
+| Modales | Retour au déclencheur et petits contrôles | Retour du focus, dialogue natif, fermeture Escape hors sauvegarde, cibles principales ≥44 px, débordement vertical contenu |
+| Mobile | Montants et titres susceptibles de déborder; microtype dans les graphiques | Colonnes adaptatives, coupure des montants longs, formulaires empilés, safe areas, tableaux et graphiques défilant localement |
+| Graphique financier | Échelles différentes pour entrées positives et dépenses négatives | Même échelle et même ligne zéro; remboursements/corrections signés; tableau accessible des valeurs |
+| Identité | Favicon SVG seul et titres génériques | ATOM Store, titres par vue, ICO 16/32/48/64, PNG 192/512, Apple 180 et maskable 512 |
+| Indicateurs | Sommes calculées dans le navigateur | Agrégats PostgreSQL décimaux, source commune dashboard/rapports, contrôle admin côté API |
+| Réactivité | Vérification de révision toutes les 30 s, actualisation manuelle | SSE authentifié, événements de révision, reconnexion automatique; aucun rechargement de page ni polling métier |
+| Saisies | Mise à jour distante susceptible de remplacer un formulaire | Révision mise en attente pendant saisie/modale, conservation de la recherche et récupération à la fermeture |
+
+## Règles des chiffres
+
+- Stock disponible = stock physique − stock réservé. Les quantités, alertes, santé et valeur du stock sont agrégées par l’API sur le catalogue actif.
+- Ventes nettes = sous-totaux − remises, reconnus à la date de livraison; retour total déduit à la date d’annulation. Les frais de livraison sont exclus des ventes de marchandises et inclus dans les paiements.
+- Marge brute = ventes nettes − coûts historiques des lignes livrées, avec contrepassation au retour. La marge brute ne représente pas le bénéfice net.
+- Entrées nettes = paiements clients − remboursements, selon leur date réelle.
+- Dépenses nettes = paiements de dépenses − corrections, selon la date de chaque événement. Une correction d’un achat ancien peut donc produire une dépense nette négative sur la période.
+- Flux net = entrées nettes − dépenses nettes. Ce n’est pas un solde de caisse: aucun fonds d’ouverture n’existe dans cette version.
+- Toutes les bornes de période utilisent Indian/Antananarivo, du début de la première journée au début du lendemain de la dernière journée. La date serveur fait autorité.
+- Les totaux des rapports utilisent toutes les lignes concernées, indépendamment des 100 commandes affichées par page. Les soldes par moyen de paiement et séries graphiques proviennent des mêmes événements SQL.
+- Les achats de marchandises diminuent la caisse mais n’ajoutent pas de stock automatiquement; une réception distincte est nécessaire.
+- Les données importées de l’ancien HTML conservent leurs limites: livraison supposée et historique antérieur non reconstituable. La justesse d’une saisie initiale ou d’un coût historique ne peut pas être garantie par le calcul.
+
+Lecture de cohérence sur les données présentes: zéro incohérence trouvée pour les quatre contrôles ciblés: contraintes de stock, égalité des totaux de facture, dépassement d’encaissement et concordance réservations/commandes. Cette lecture n’est pas une validation complète de tous les scénarios métier.
+
+## SSE
+
+Chaîne: transaction métier validée → incrément de révision → broadcast privé → Edge Function `events` → flux SSE → lecture API autorisée → affichage. Tous les événements des mutations de l’application, de création de compte et de migration de photo empruntent la révision commune. Les changements SQL directs qui n’incrémentent pas cette révision ne déclenchent pas de notification.
+
+Le navigateur utilise `fetch` en streaming: le JWT reste dans Authorization, jamais dans l’URL. L’Edge vérifie Auth.getUser puis le compte actif via RPC. Le broadcast ne contient qu’une révision; aucun prix d’achat, contact ou secret. Politique SELECT limitée au canal privé pour comptes actifs, sans politique d’émission client.
+
+Heartbeat 20 s sans lecture métier. Connexion renouvelée après 110 s pour respecter la limite des workers gratuits; à chaque reconnexion, comparaison de révision et de date, puis récupération si nécessaire. Backoff 1–30 s avec jitter, watchdog 45 s, arrêt lorsque la page est masquée ou à la déconnexion. Les événements sont regroupés; une révision plus ancienne n’écrase pas une plus récente. Aucune garantie de livraison individuelle de chaque notification: la lecture de révision réconcilie l’état courant après une interruption.
+
+## Limites à vérifier visuellement
+
+La compilation et la revue des breakpoints ne prouvent pas l’absence de défaut sur un écran réel. Restent à contrôler avec un accès autorisé: dashboard et modales à 320/390/768/1024/1440 px, zoom navigateur 200 %, lecteurs d’écran, clavier mobile et imprimantes 80 mm/A4. Le SSE authentifié n’a pas été exercé entre deux comptes connectés, conformément à la demande de ne pas exécuter de scénarios fonctionnels.
+
+Évolutions métier conservées dans AUDIT_FONCTIONNEL.md: ouverture/clôture de caisse, retours partiels, inventaires groupés, restauration des sauvegardes, commandes fournisseur et SAV. Elles ne sont pas simulées dans les indicateurs.

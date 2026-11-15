@@ -1,3 +1,7 @@
 [functions.team-admin]
 # Authentication is verified explicitly with Auth.getUser and the database admin role.
 verify_jwt = false
+
+[functions.events]
+# Auth.getUser + active account RPC authenticate every connection and change.
+verify_jwt = false

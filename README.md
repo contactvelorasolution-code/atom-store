@@ -81,3 +81,9 @@ Les photos vont dans le bucket privé Supabase **product-photos**. Les lectures 
 Sur une base existante, appliquer **UPDATE_EXPENSES.sql** puis **UPDATE_STORAGE.sql** avant le déploiement frontend. Sur le projet hébergé, ces migrations sont déjà appliquées. Pour une nouvelle installation à partir de INSTALL.sql version 1.4, ne pas rejouer UPDATE_EXPENSES.sql car les nouvelles colonnes y sont déjà incluses; installer uniquement UPDATE_TEAM.sql et UPDATE_STORAGE.sql après INSTALL.sql, puis la fonction team-admin.
 
 Le JSON de sauvegarde contient désormais les chemins des photos Storage. La sauvegarde des fichiers du bucket est donc à prévoir séparément de celle de PostgreSQL.
+
+## Version 1.5: interface accessible, chiffres serveur et SSE
+
+Voir `AUDIT_UX_UI.md` pour les corrections, règles de calcul et limites de validation. Pour une installation neuve, appliquer après les scripts existants `supabase/UPDATE_METRICS_SSE.sql`, puis déployer `supabase/functions/events` avec son `deno.json`. Le script nécessite le helper Storage installé par `UPDATE_STORAGE.sql`. Ne pas réexécuter une migration déjà appliquée.
+
+Le frontend Vercel reçoit un flux SSE de l’Edge Supabase; les tokens restent dans les en-têtes. Il n’effectue plus de polling métier et ne présente plus de bouton Actualiser. Toute nouvelle mutation doit incrémenter la révision commune une fois sa transaction validée. Une écriture SQL administrative directe doit également incrémenter cette révision pour avertir les clients.

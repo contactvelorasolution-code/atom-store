@@ -112,7 +112,7 @@ h3 {
 }
 .cash-entry .eyebrow {
   color: #ca7536;
-  font-size: 9px;
+  font-size: 12px;
   letter-spacing: 0.08em;
 }
 .cash-entry h2 {
@@ -187,15 +187,15 @@ h3 {
   margin: 7px 0;
 }
 .expense-tags > .badge {
-  font-size: 10px;
+  font-size: 12px;
 }
 .expense-tags > span:not(.badge) {
-  font-size: 11px;
+  font-size: 12px;
   color: #8390a4;
 }
 .expense-row-body > small {
   display: block;
-  font-size: 11px;
+  font-size: 12px;
   color: #8b97a9;
   line-height: 1.7;
   overflow-wrap: anywhere;
@@ -216,7 +216,7 @@ h3 {
 }
 .expense-row-end > .btn {
   min-height: 30px;
-  font-size: 11px;
+  font-size: 12px;
 }
 .expense-help {
   background: #fff5eb;
@@ -286,7 +286,7 @@ h3 {
     line-height: 1.9;
   }
   .cash-entry .eyebrow {
-    font-size: 8px;
+    font-size: 12px;
   }
   .cash-entry-actions {
     margin-top: 20px;
@@ -328,17 +328,17 @@ h3 {
     line-height: 1.7;
   }
   .expense-row-body > small {
-    font-size: 10px;
+    font-size: 12px;
   }
   .expense-tags {
     gap: 7px;
     margin: 7px 0;
   }
   .expense-tags > .badge {
-    font-size: 9px;
+    font-size: 12px;
   }
   .expense-tags > span:not(.badge) {
-    font-size: 10px;
+    font-size: 12px;
   }
   .expense-row-end {
     min-width: 95px;
@@ -349,7 +349,7 @@ h3 {
     font-size: 14px;
   }
   .expense-row-end > .btn {
-    font-size: 11px;
+    font-size: 12px;
     min-height: 35px;
   }
   .expense-help {
