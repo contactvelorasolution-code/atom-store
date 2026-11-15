@@ -1,8 +1,10 @@
 import { createClient } from "@supabase/supabase-js";
 import "./styles.css";
 import "./reference.css";
+import "./responsive.css";
 
 const paths = {
+  eye: "M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12m10-3a3 3 0 1 0 0 6 3 3 0 0 0 0-6",
   bell: "M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4",
   calendar: "M4 5h16v16H4Zm0 5h16M8 3v4m8-4v4",
   grid: "M3 3h7v7H3Zm11 0h7v7h-7ZM3 14h7v7H3Zm11 0h7v7h-7Z",
@@ -108,6 +110,8 @@ let db = null,
   toastTimer,
   pending = null,
   lastSync = "",
+  syncError = false,
+  orderStatus = "all",
   reportData = null,
   reportFrom = today().slice(0, 7) + "-01",
   reportTo = today();
@@ -125,8 +129,10 @@ const options = (list, value) =>
         `<option value="${esc(x)}" ${x === value ? "selected" : ""}>${esc(x)}</option>`,
     )
     .join("");
-const field = (label, name, value = "", type = "text", extra = "") =>
-  `<label>${esc(label)}<input type="${type}" name="${name}" value="${esc(value)}" ${extra}></label>`;
+const field = (label, name, value = "", type = "text", extra = "") => {
+  const input = `<input type="${type}" name="${name}" value="${esc(value)}" ${extra}>`;
+  return `<label>${esc(label)}${type === "password" ? `<span class="password-field">${input}<button type="button" data-action="toggle-password" aria-label="Afficher le mot de passe" aria-pressed="false">${ic("eye")}</button></span>` : input}</label>`;
+};
 const empty = (text, icon = "box") =>
   `<div class="empty">${ic(icon)}${esc(text)}</div>`;
 const badge = (text, cls = "") =>
@@ -146,6 +152,8 @@ function notify(message, error = false) {
   toastTimer = setTimeout(() => (t.className = ""), 6500);
 }
 function errorText(e) {
+  if (e?.message?.includes("Email not confirmed"))
+    return "Cette adresse e-mail attend encore sa confirmation. Contactez votre administrateur.";
   if (e?.code === "23505")
     return "Cette référence ou ce numéro de série existe déjà.";
   if (e?.code === "23514" || e?.code === "23502" || e?.code === "22P02")
@@ -225,17 +233,25 @@ async function refresh(show = true) {
   if (refreshing || busy || !session) return;
   refreshing = true;
   const uid = session.user.id;
+  const hadData = !!db;
   try {
     const data = await fetchState();
     if (session?.user.id !== uid) return;
     db = data;
+    syncError = false;
     lastSync = new Date().toLocaleTimeString("fr-FR", {
       hour: "2-digit",
       minute: "2-digit",
     });
-    if (show && !modal.open && !document.activeElement?.closest("form"))
+    if (
+      show &&
+      !modal.open &&
+      (!hadData || !document.activeElement?.closest("form"))
+    )
       render();
   } catch (e) {
+    syncError = true;
+    if (e?.message?.includes("Compte non autorisé")) db = null;
     if (!db) {
       app.innerHTML = `<div class="login-main"><div class="login-box"><h2>Accès à activer</h2><p>${esc(errorText(e))}</p>${action("refresh", "Réessayer", "refresh")}${action("logout", "Se déconnecter", "logout")}</div></div>`;
     } else notify(errorText(e), true);
@@ -315,7 +331,8 @@ async function save(kind, payload, after) {
 }
 function loginView() {
   db = null;
-  app.innerHTML = `<div class="login"><section class="login-art"><div class="brand"><img src="/icon.svg" alt=""><div><strong>ATOM</strong><small>GESTION DE STOCK</small></div></div><div><div class="eyebrow" style="color:#a9bd93;margin-bottom:22px">CHAQUE PRODUIT COMPTE</div><h1>Votre stock.<br>En toute clarté.</h1><p>Réceptions, ventes et inventaires : un espace simple pour garder le contrôle de votre boutique.</p></div><div class="art-box">${ic("box")} ATOM Store · Gestion de stock</div></section><section class="login-main"><div class="login-box"><div class="brand"><img src="/icon.svg" alt=""><div><strong>ATOM</strong><small>GESTION DE STOCK</small></div></div><h2>Bienvenue.</h2><p>Connectez-vous à votre espace de gestion.</p><form id="login" class="form">${field("Adresse e-mail", "email", "", "email", 'required autocomplete="username"')}${field("Mot de passe", "password", "", "password", 'required autocomplete="current-password"')}<div class="modal-error" role="alert"></div><button class="btn primary" type="submit">Se connecter ${ic("arrow")}</button></form><p class="connection-note">Accès réservé aux comptes autorisés par votre administrateur.</p><button type="button" class="link-button" data-action="activate-owner" style="width:100%;margin-top:12px">Première connexion administrateur</button></div></section></div>`;
+  syncError = false;
+  app.innerHTML = `<div class="login"><section class="login-art"><div class="brand"><img src="/icon.svg" alt=""><div><strong>ATOM Store</strong><small>GESTION DE STOCK</small></div></div><div><div class="eyebrow" style="color:#a9bd93;margin-bottom:22px">CHAQUE PRODUIT COMPTE</div><h1>Votre stock.<br>En toute clarté.</h1><p>Réceptions, ventes et inventaires : un espace simple pour garder le contrôle de votre boutique.</p></div><div class="art-box">${ic("box")} ATOM Store · Gestion de stock</div></section><section class="login-main"><div class="login-box"><div class="brand"><img src="/icon.svg" alt=""><div><strong>ATOM Store</strong><small>GESTION DE STOCK</small></div></div><h2>Bienvenue.</h2><p>Connectez-vous à votre espace de gestion.</p><form id="login" class="form">${field("Adresse e-mail", "email", "", "email", 'required autocomplete="username"')}${field("Mot de passe", "password", "", "password", 'required autocomplete="current-password"')}<div class="modal-error" role="alert"></div><button class="btn primary" type="submit">Se connecter ${ic("arrow")}</button></form><p class="connection-note">Accès réservé aux comptes autorisés par votre administrateur.</p><p class="login-support">Besoin d’un accès ? Votre administrateur peut créer votre compte depuis les paramètres.</p></div></section></div>`;
 }
 const navigation = [
   ["dashboard", "Vue d’ensemble", "home"],
@@ -325,11 +342,12 @@ const navigation = [
   ["contacts", "Contacts", "users"],
   ["finance", "Caisse & rapports", "wallet"],
   ["settings", "Paramètres", "settings"],
+  ["audit", "État & améliorations", "count"],
   ["account", "Mon compte", "users"],
 ];
 function navAllowed(n) {
   return (
-    !(["finance", "settings"].includes(n[0]) && !admin()) &&
+    !(["finance", "settings", "audit"].includes(n[0]) && !admin()) &&
     !(n[0] === "movements" && !stocker())
   );
 }
@@ -338,10 +356,10 @@ function render() {
   const title = navigation.find((n) => n[0] === page)?.[1] || "ATOM Store";
   const primary = navigation
     .filter(navAllowed)
-    .filter((n) => !["account", "settings"].includes(n[0]));
+    .filter((n) => !["account", "settings", "audit"].includes(n[0]));
   const secondary = navigation
     .filter(navAllowed)
-    .filter((n) => ["account", "settings"].includes(n[0]));
+    .filter((n) => ["account", "settings", "audit"].includes(n[0]));
   const navButtons = (items) =>
     items
       .map(
@@ -349,7 +367,7 @@ function render() {
           `<button data-action="nav" data-page="${n[0]}" class="${page === n[0] ? "active" : ""}" ${page === n[0] ? 'aria-current="page"' : ""}>${ic(n[2])}<span>${n[1]}</span></button>`,
       )
       .join("");
-  app.innerHTML = `<div class="layout"><aside class="sidebar"><div class="brand"><img src="/icon.svg" alt=""><div><strong>ATOM<span class="brand-dot">.</span></strong><small>STORE · INVENTORY</small></div></div><div class="shop-card"><span class="shop-avatar">${ic("box")}</span><div><strong>${esc(db.settings.shop)}</strong><small>${esc(roles[db.me.role])}</small></div></div><div class="nav-caption">ESPACE DE TRAVAIL</div><nav class="nav" aria-label="Navigation principale">${navButtons(primary)}</nav><div class="nav-caption secondary-caption">GESTION</div><nav class="nav" aria-label="Compte et configuration">${navButtons(secondary)}<button data-action="help">${ic("count")}<span>Aide & raccourcis</span></button></nav><div class="side-bottom"><div class="side-user"><span class="avatar">${esc(db.me.name.charAt(0).toUpperCase())}</span><div><strong>${esc(db.me.name)}</strong><small>${esc(roles[db.me.role])}</small></div></div><button class="logout-button" data-action="logout">${ic("logout")}Se déconnecter</button></div></aside><div class="workspace"><header class="top"><div class="top-title"><small>Bienvenue, ${esc(db.me.name.split(" ")[0])}</small><h1>${esc(page === "dashboard" ? db.settings.shop : title)}</h1></div><div class="top-tools"><form id="global-search" class="global-search">${ic("search")}<input name="q" type="search" placeholder="Rechercher un produit…" aria-label="Rechercher un produit"><kbd>↵</kbd></form><div class="sync ${navigator.onLine ? "" : "off"}"><i></i><span>${navigator.onLine ? "À jour " + lastSync : "Hors connexion"}</span></div>${action("alerts", "", "bell", 'aria-label="Alertes de stock"', `icon notification-button ${activeProducts().some((p) => p.qty - p.reserved <= p.minimum) ? "has-alert" : ""}`)}${action("refresh", "", "refresh", 'aria-label="Actualiser"', "icon")}${admin() ? action("nav", "", "settings", 'data-page="settings" aria-label="Paramètres"', "icon settings-shortcut") : ""}</div></header><main class="main"><div class="page-heading"><div><div class="eyebrow">VOTRE ESPACE DE GESTION</div><h2>${esc(title)}</h2></div><div class="today-label">${ic("calendar")}${esc(new Intl.DateTimeFormat("fr-FR", { timeZone: "Indian/Antananarivo", dateStyle: "long" }).format(new Date()))}</div></div>${pending ? `<div class="notice error">Une opération reste à confirmer. Reprenez-la pour éviter un double enregistrement. ${action("retry", "Reprendre", "refresh")}</div>` : ""}<div id="view">${views[page]()}</div><footer class="app-footer"><span>ATOM Store</span><span>Chaque produit compte.</span></footer></main></div><nav class="bottom-nav" aria-label="Navigation mobile">${[
+  app.innerHTML = `<div class="layout"><aside class="sidebar"><div class="brand"><img src="/icon.svg" alt=""><div><strong>ATOM<span class="brand-dot"> Store</span></strong><small>GESTION DE STOCK</small></div></div><div class="shop-card"><span class="shop-avatar">${ic("box")}</span><div><strong>${esc(db.settings.shop)}</strong><small>${esc(roles[db.me.role])}</small></div></div><div class="nav-caption">ESPACE DE TRAVAIL</div><nav class="nav" aria-label="Navigation principale">${navButtons(primary)}</nav><div class="nav-caption secondary-caption">GESTION</div><nav class="nav" aria-label="Compte et configuration">${navButtons(secondary)}<button data-action="help">${ic("count")}<span>Aide & raccourcis</span></button></nav><div class="side-bottom"><div class="side-user"><span class="avatar">${esc(db.me.name.charAt(0).toUpperCase())}</span><div><strong>${esc(db.me.name)}</strong><small>${esc(roles[db.me.role])}</small></div></div><button class="logout-button" data-action="logout">${ic("logout")}Se déconnecter</button></div></aside><div class="workspace"><header class="top"><div class="top-title"><small>Bienvenue, ${esc(db.me.name.split(" ")[0])}</small><h1>${esc(page === "dashboard" ? db.settings.shop : title)}</h1></div><div class="top-tools"><form id="global-search" class="global-search">${ic("search")}<input name="q" type="search" placeholder="Rechercher un produit…" aria-label="Rechercher un produit"><kbd>↵</kbd></form><div class="sync ${navigator.onLine && !syncError ? "" : "off"}"><i></i><span>${navigator.onLine ? (syncError ? "À actualiser" : "À jour " + lastSync) : "Hors connexion"}</span></div>${action("alerts", "", "bell", 'aria-label="Alertes de stock"', `icon notification-button ${activeProducts().some((p) => p.qty - p.reserved <= p.minimum) ? "has-alert" : ""}`)}${action("refresh", "", "refresh", 'aria-label="Actualiser"', "icon")}${admin() ? action("nav", "", "settings", 'data-page="settings" aria-label="Paramètres"', "icon settings-shortcut") : ""}</div></header><main class="main"><div class="page-heading"><div><div class="eyebrow">VOTRE ESPACE DE GESTION</div><h2>${esc(title)}</h2></div><div class="today-label">${ic("calendar")}${esc(new Intl.DateTimeFormat("fr-FR", { timeZone: "Indian/Antananarivo", dateStyle: "long" }).format(new Date()))}</div></div>${pending ? `<div class="notice error">Une opération reste à confirmer. Reprenez-la pour éviter un double enregistrement. ${action("retry", "Reprendre", "refresh")}</div>` : ""}<div id="view">${views[page]()}</div><footer class="app-footer"><span>ATOM Store</span><span>Chaque produit compte.</span></footer></main></div><nav class="bottom-nav" aria-label="Navigation mobile">${[
     ["dashboard", "Accueil", "home"],
     ["products", "Stock", "box"],
     ["sale", "Vendre", "plus"],
@@ -361,6 +379,12 @@ function render() {
         `<button data-action="${n[0] === "sale" ? "new-sale" : n[0] === "more" ? "more" : "nav"}" ${!["sale", "more"].includes(n[0]) ? `data-page="${n[0]}"` : ""} class="${page === n[0] ? "active " : ""}${n[0] === "sale" ? "new-sale" : ""}">${ic(n[2])}<span>${n[1]}</span></button>`,
     )
     .join("")}</nav></div>`;
+  arrangeDashboard();
+}
+function arrangeDashboard() {
+  const quick = $(".dashboard-quick"),
+    content = $(".dashboard-content");
+  if (quick && content) content.before(quick);
 }
 function kpi(label, value, foot = "", accent = false) {
   return `<div class="kpi ${accent ? "accent" : ""}"><small>${esc(label)}</small><strong>${esc(value)}</strong><div class="foot">${esc(foot)}</div></div>`;
@@ -480,7 +504,18 @@ const views = {
     return `<div class="toolbar"><div class="search">${ic("search")}<input id="search-products" type="search" value="${esc(query)}" placeholder="Nom, référence, série…" aria-label="Rechercher un produit"></div><select id="stock-filter" aria-label="Filtrer le stock"><option value="all" ${filter === "all" ? "selected" : ""}>Tous les produits</option><option value="low" ${filter === "low" ? "selected" : ""}>Stock faible</option><option value="out" ${filter === "out" ? "selected" : ""}>Rupture</option><option value="archived" ${filter === "archived" ? "selected" : ""}>Archivés</option></select>${admin() ? action("new-product", "Produit", "plus", "", "primary") : ""}${action("export-products", "CSV", "down")}</div><div id="products-results">${productResults()}</div>`;
   },
   orders() {
-    return `<div class="toolbar"><div class="search">${ic("search")}<input id="search-orders" type="search" value="${esc(query)}" placeholder="Facture, client ou téléphone…" aria-label="Rechercher dans cette page"></div>${action("new-sale", "Nouvelle vente", "plus", "", "primary")}</div><div class="form-hint" style="margin-bottom:15px">Recherche dans les 100 commandes de cette page.</div><div id="orders-results">${orderResults()}</div>`;
+    return `<div class="toolbar"><div class="search">${ic("search")}<input id="search-orders" type="search" value="${esc(query)}" placeholder="Facture, client ou téléphone…" aria-label="Rechercher dans cette page"></div>${action("new-sale", "Nouvelle vente", "plus", "", "primary")}</div><div class="form-hint" style="margin-bottom:15px">Recherche dans les 100 commandes de cette page.</div><div class="filter-chips" aria-label="Statut des commandes">${[
+      ["all", "Toutes"],
+      ["reserved", "À livrer"],
+      ["unpaid", "À encaisser"],
+      ["delivered", "Livrées"],
+      ["cancelled", "Annulées"],
+    ]
+      .map(
+        ([value, label]) =>
+          `<button data-action="order-filter" data-status="${value}" class="${orderStatus === value ? "active" : ""}" aria-pressed="${orderStatus === value}">${label}</button>`,
+      )
+      .join("")}</div><div id="orders-results">${orderResults()}</div>`;
   },
   movements() {
     return `<div class="toolbar"><div class="search">${ic("search")}<input id="search-movements" type="search" value="${esc(query)}" placeholder="Produit, motif, référence…" aria-label="Rechercher les mouvements de cette page"></div>${action("stock-start", "Entrée", "down", 'data-kind="receipt"', "primary")}${action("stock-start", "Sortie", "up", 'data-kind="out"')}${action("stock-start", "Inventaire", "count", 'data-kind="inventory"')}</div><div id="movements-results">${movementResults()}</div>`;
@@ -495,10 +530,60 @@ const views = {
     return `<div class="toolbar">${action("report-load", "Actualiser le rapport", "chart", "", "primary")}${action("expense", "Dépense", "plus")}${action("export-finance", "Exporter CSV", "down")}</div><div class="panel" style="margin-bottom:18px"><div class="panel-body report-filters"><label>Du<input type="date" id="report-from" value="${reportFrom}"></label><label>Au<input type="date" id="report-to" value="${reportTo}"></label>${action("report-load", "Appliquer", "check")}</div></div><div id="finance-results">${reportData ? financeResults() : empty("Chargez le rapport pour consulter les chiffres de la période.", "chart")}</div>`;
   },
   settings() {
-    return `<div class="settings-sections"><section class="panel"><h2>La boutique</h2><div class="panel-body"><form id="settings-form" class="form">${field("Nom", "shop", db.settings.shop, "text", 'required maxlength="200"')}${field("Téléphone", "phone", db.settings.phone, "tel")}${field("Adresse", "address", db.settings.address)}<div class="modal-error" role="alert"></div><button class="btn primary" type="submit">Enregistrer</button></form></div></section><section class="panel"><h2>Équipe & autorisations</h2><div class="panel-body">${db.profiles.map((u) => `<div class="user-row"><div><strong>${esc(u.name)}</strong><small>${esc(roles[u.role])} · ${u.active ? "Actif" : "Désactivé"}</small></div>${u.id !== db.me.id ? action("edit-profile", "Modifier", "", `data-id="${u.id}"`) : badge("Vous")}</div>`).join("")}<div style="margin-top:15px">${action("new-profile", "Autoriser un compte", "plus")}</div><p class="form-hint" style="margin-top:12px">Créez d’abord le compte e-mail dans Supabase Authentication. Aucune inscription publique ne donne accès aux données.</p></div></section><section class="panel"><h2>Données & sauvegardes</h2><div class="panel-body form"><p class="help-text">Export complet des données métier, sans mots de passe. L’import initial accepte la sauvegarde de l’ancien HTML et exige une base vide.</p>${action("backup", "Exporter la sauvegarde", "down")}${action("import", "Importer l’ancienne sauvegarde", "up")}<p class="form-hint">La sauvegarde de cette version est un export d’archive. Elle ne remplace pas les sauvegardes PostgreSQL et ne se réimporte pas avec l’import historique.</p></div></section><section class="panel"><h2>Règles de fonctionnement</h2><div class="panel-body help-text"><p><strong>Stock :</strong> physique − réservé = disponible. Une commande non livrée réserve les produits.</p><p><strong>Réceptions :</strong> enregistrent le stock. Le paiement fournisseur se saisit séparément dans les dépenses.</p><p><strong>Annulation :</strong> retour total d’articles revendables et remboursement des sommes reçues. Pour les articles défectueux, enregistrez ensuite une sortie motivée.</p><p><strong>Connexion :</strong> aucune vente hors ligne. Actualisation automatique toutes les 30 secondes hors formulaire.</p></div></section></div>`;
+    return `<div class="settings-sections"><section class="panel"><h2>La boutique</h2><div class="panel-body"><form id="settings-form" class="form">${field("Nom", "shop", db.settings.shop, "text", 'required maxlength="200"')}${field("Téléphone", "phone", db.settings.phone, "tel")}${field("Adresse", "address", db.settings.address)}<div class="modal-error" role="alert"></div><button class="btn primary" type="submit">Enregistrer</button></form></div></section><section class="panel"><h2>Équipe & autorisations</h2><div class="panel-body">${db.profiles.map((u) => `<div class="user-row"><div><strong>${esc(u.name)}</strong><small>${esc(u.email || "")}</small><small>${esc(roles[u.role])} · ${u.active ? "Actif" : "Désactivé"}</small></div>${u.id !== db.me.id ? action("edit-profile", "Modifier", "", `data-id="${u.id}"`) : badge("Vous")}</div>`).join("")}<div style="margin-top:15px">${action("create-team-user", "Créer un compte", "plus", "", "primary")}${action("new-profile", "Compte existant", "users", "", "soft")}</div><p class="form-hint" style="margin-top:12px">Créez ici un administrateur, gestionnaire ou vendeur avec son e-mail et un mot de passe initial. Les comptes sont prêts à se connecter, sans invitation e-mail. Seul un administrateur actif peut les créer.</p></div></section><section class="panel"><h2>Données & sauvegardes</h2><div class="panel-body form"><p class="help-text">Export complet des données métier, sans mots de passe. L’import initial accepte la sauvegarde de l’ancien HTML et exige une base vide.</p>${action("backup", "Exporter la sauvegarde", "down")}${action("import", "Importer l’ancienne sauvegarde", "up")}<p class="form-hint">La sauvegarde de cette version est un export d’archive. Elle ne remplace pas les sauvegardes PostgreSQL et ne se réimporte pas avec l’import historique.</p></div></section><section class="panel"><h2>Règles de fonctionnement</h2><div class="panel-body help-text"><p><strong>Stock :</strong> physique − réservé = disponible. Une commande non livrée réserve les produits.</p><p><strong>Réceptions :</strong> enregistrent le stock. Le paiement fournisseur se saisit séparément dans les dépenses.</p><p><strong>Annulation :</strong> retour total d’articles revendables et remboursement des sommes reçues. Pour les articles défectueux, enregistrez ensuite une sortie motivée.</p><p><strong>Connexion :</strong> aucune vente hors ligne. Actualisation automatique toutes les 30 secondes hors formulaire.</p></div></section></div>`;
+  },
+  audit() {
+    const modules = [
+      [
+        "Stock & produits",
+        "Opérationnel",
+        "Entrées, sorties, réservations, comptage par produit et historique.",
+      ],
+      [
+        "Ventes & paiements",
+        "Opérationnel",
+        "Acomptes, remises admin, livraison et remboursement total.",
+      ],
+      [
+        "Équipe & administrateurs",
+        "Ajouté dans cette version",
+        "Création par e-mail, mot de passe initial, rôles et désactivation.",
+      ],
+      [
+        "Caisse & marge",
+        "Partiel",
+        "Flux et marge brute présents; ouverture/clôture de caisse absentes.",
+      ],
+      [
+        "Fournisseurs & achats",
+        "Partiel",
+        "Contacts et entrées présents; commandes fournisseur et réceptions partielles à ajouter.",
+      ],
+      [
+        "Inventaires",
+        "Partiel",
+        "Comptage unitaire présent; sessions multi-produits et validation à ajouter.",
+      ],
+      [
+        "Retours & garantie",
+        "À ajouter",
+        "Retours partiels, avoirs, quarantaine et suivi SAV.",
+      ],
+      [
+        "Sauvegarde",
+        "Partiel",
+        "Export JSON et CSV; restauration de la version actuelle à ajouter.",
+      ],
+      [
+        "Impressions",
+        "Partiel",
+        "Factures A4/80 mm via navigateur; contrôle réel sur imprimante à effectuer.",
+      ],
+    ];
+    return `<section class="audit-intro panel"><div class="panel-body"><span class="eyebrow">AUDIT DE CODE · VERSION 1.2</span><h2>Un stock fiable, une utilisation plus simple.</h2><p>Cette synthèse distingue les fonctions présentes des évolutions nécessaires. Aucune suite de tests ni inspection visuelle navigateur n’a été exécutée, conformément à votre demande précédente.</p></div></section><div class="audit-grid">${modules.map(([title, status, detail]) => `<article class="panel audit-module"><h3>${esc(title)}</h3>${badge(status, status === "Opérationnel" ? "" : status === "À ajouter" ? "warn" : "neutral")}<p>${esc(detail)}</p></article>`).join("")}</div><section class="panel"><div class="panel-title"><h2>Priorités recommandées</h2></div><div class="panel-body help-text"><p><strong>P1 :</strong> ouverture/clôture de caisse, retours partiels, inventaires groupés, restauration des sauvegardes et configuration SMTP.</p><p><strong>P2 :</strong> commandes fournisseur, réception partielle, emplacements détaillés, exports XLSX et marge nette avec charges.</p><p><strong>P3 :</strong> multi-boutiques, transferts, SAV/garanties, scan caméra et travail hors connexion avec gestion des conflits.</p><p>Le rapport complet est conservé dans le dépôt GitHub : AUDIT_FONCTIONNEL.md.</p></div></section>`;
   },
   account() {
-    return `<section class="panel" style="max-width:540px"><div class="panel-body form"><h2>${esc(db.me.name)}</h2><p class="muted">${esc(session.user.email)} · ${esc(roles[db.me.role])}</p><form id="password-form" class="form">${field("Mot de passe actuel", "current", "", "password", 'required autocomplete="current-password"')}${field("Nouveau mot de passe", "password", "", "password", 'required minlength="10" autocomplete="new-password"')}${field("Confirmer le nouveau mot de passe", "confirm", "", "password", 'required minlength="10" autocomplete="new-password"')}<div class="modal-error" role="alert"></div><button class="btn primary" type="submit">Changer le mot de passe</button></form>${action("logout", "Se déconnecter", "logout", "", "danger")}<p class="form-hint">ATOM Store 1.1 · Les dates suivent le fuseau horaire de Madagascar.</p></div></section>`;
+    return `<section class="panel" style="max-width:540px"><div class="panel-body form"><h2>${esc(db.me.name)}</h2><p class="muted">${esc(session.user.email)} · ${esc(roles[db.me.role])}</p><form id="password-form" class="form">${field("Mot de passe actuel", "current", "", "password", 'required autocomplete="current-password"')}${field("Nouveau mot de passe", "password", "", "password", 'required minlength="10" autocomplete="new-password"')}${field("Confirmer le nouveau mot de passe", "confirm", "", "password", 'required minlength="10" autocomplete="new-password"')}<div class="modal-error" role="alert"></div><button class="btn primary" type="submit">Changer le mot de passe</button></form>${action("logout", "Se déconnecter", "logout", "", "danger")}<p class="form-hint">ATOM Store 1.2 · Les dates suivent le fuseau horaire de Madagascar.</p></div></section>`;
   },
 };
 function productResults() {
@@ -518,11 +603,19 @@ function pager(type, total, offset) {
   return `<div class="pager">${action("paginate", "Précédent", "", `data-type="${type}" data-offset="${Math.max(0, offset - 100)}" ${offset === 0 ? "disabled" : ""}`)}<span>${Math.min(offset + 1, total)}–${Math.min(offset + 100, total)} / ${total}</span>${action("paginate", "Suivant", "", `data-type="${type}" data-offset="${offset + 100}" ${offset + 100 >= total ? "disabled" : ""}`)}</div>`;
 }
 function orderResults() {
-  const list = db.orders.filter((o) =>
-    `${no(o)} ${o.client} ${o.phone}`
-      .toLowerCase()
-      .includes(query.toLowerCase()),
-  );
+  const list = db.orders
+    .filter(
+      (o) =>
+        orderStatus === "all" ||
+        (orderStatus === "unpaid"
+          ? o.fulfillment !== "cancelled" && o.paid < o.total
+          : o.fulfillment === orderStatus),
+    )
+    .filter((o) =>
+      `${no(o)} ${o.client} ${o.phone}`
+        .toLowerCase()
+        .includes(query.toLowerCase()),
+    );
   return (
     (list.length
       ? list
@@ -784,6 +877,118 @@ function contactForm() {
     ),
   );
 }
+function teamUserForm() {
+  if (!admin()) return;
+  let draft = null;
+  try {
+    draft = JSON.parse(
+      sessionStorage.getItem("atom-team-draft-" + db.me.id) || "null",
+    );
+  } catch {}
+  openModal(
+    "Créer un compte utilisateur",
+    form(
+      "team-create-form",
+      `${field("Nom complet", "name", draft?.name || "", "text", 'required maxlength="100" autocomplete="name"')}${field("Adresse e-mail", "email", draft?.email || "", "email", 'required maxlength="254" autocomplete="off"')}<label>Rôle<select name="role">${Object.entries(
+        roles,
+      )
+        .map(
+          ([v, label]) =>
+            `<option value="${v}" ${v === (draft?.role || "admin") ? "selected" : ""}>${label}</option>`,
+        )
+        .join(
+          "",
+        )}</select></label>${field(draft ? "Mot de passe initial de la tentative précédente" : "Mot de passe initial", "password", "", "password", 'required minlength="12" maxlength="128" autocomplete="new-password"')}${field("Confirmer le mot de passe", "confirm", "", "password", 'required minlength="12" maxlength="128" autocomplete="new-password"')}<p class="form-hint">12 caractères minimum avec majuscule, minuscule et chiffre. Le compte est créé directement par l’administrateur, sans e-mail de confirmation. Communiquez le mot de passe par votre canal habituel; il n’est pas conservé dans l’application.</p><label class="check"><input name="checked_email" type="checkbox" required>J’ai vérifié l’adresse et les droits à attribuer à cette personne.</label><div class="role-description" id="team-role-help">${roleHelp(draft?.role || "admin")}</div>${draft ? '<div class="notice">Une création précédente attend confirmation. Réutilisez les mêmes informations et le mot de passe initial pour reprendre.</div>' : ""}`,
+      "Créer le compte",
+    ),
+  );
+  const f = $("#team-create-form");
+  f.dataset.request = draft?.request || crypto.randomUUID();
+}
+function roleHelp(role) {
+  return role === "admin"
+    ? "Administrateur : accès complet, finances, prix d’achat, paramètres et gestion des utilisateurs."
+    : role === "gestionnaire"
+      ? "Gestionnaire : entrées, sorties, inventaires, fournisseurs et ventes, sans coûts d’achat ni marges."
+      : "Vendeur : catalogue, clients, ventes, livraison et encaissements, sans gestion interne du stock ni finances.";
+}
+async function createTeamAccount(f) {
+  if (!admin()) throw new Error("Administrateur requis.");
+  const name = f.elements.name.value.trim(),
+    email = f.elements.email.value.trim().toLowerCase(),
+    role = f.elements.role.value,
+    password = f.elements.password.value;
+  if (password !== f.elements.confirm.value)
+    throw new Error("Les mots de passe ne correspondent pas.");
+  if (
+    password.length < 12 ||
+    !/[a-z]/.test(password) ||
+    !/[A-Z]/.test(password) ||
+    !/[0-9]/.test(password)
+  )
+    throw new Error(
+      "Utilisez 12 caractères minimum, avec majuscule, minuscule et chiffre.",
+    );
+  if (!f.elements.checked_email.checked)
+    throw new Error("Confirmez l’adresse et les droits.");
+  const draft = { name, email, role, request: f.dataset.request };
+  const storageKey = "atom-team-draft-" + db.me.id;
+  let previous;
+  try {
+    previous = JSON.parse(sessionStorage.getItem(storageKey) || "null");
+  } catch {}
+  if (
+    previous &&
+    ["name", "email", "role", "request"].some((k) => previous[k] !== draft[k])
+  )
+    throw new Error(
+      "Reprenez la création en cours avec les informations initiales.",
+    );
+  sessionStorage.setItem(storageKey, JSON.stringify(draft));
+  setBusy(true);
+  try {
+    const { data: auth, error: sessionError } = await client.auth.getSession();
+    if (sessionError || !auth.session)
+      throw new Error("Reconnectez-vous avant de créer un compte.");
+    const { data, error } = await client.functions.invoke("team-admin", {
+      body: { ...draft, password },
+      headers: { Authorization: "Bearer " + auth.session.access_token },
+    });
+    if (error) {
+      let detail;
+      try {
+        detail = await error.context?.json();
+      } catch {}
+      if (
+        detail?.safeToEdit ||
+        detail?.error?.includes("Cette adresse possède déjà un compte")
+      )
+        sessionStorage.removeItem(storageKey);
+      throw new Error(
+        detail?.error || error.message || "Création non confirmée. Réessayez.",
+      );
+    }
+    if (!data?.success)
+      throw new Error(data?.error || "Création non confirmée.");
+    sessionStorage.removeItem(storageKey);
+    f.reset();
+    modal.close();
+    modal.innerHTML = "";
+    try {
+      db = await fetchState();
+      render();
+    } catch {
+      notify(
+        "Compte créé. Actualisez pour retrouver la liste des utilisateurs.",
+        true,
+      );
+      return;
+    }
+    notify("Compte " + email + " créé. Il peut maintenant se connecter.");
+  } finally {
+    setBusy(false);
+  }
+}
 function profileForm(id) {
   const u = db.profiles.find((x) => x.id === id) || {
     id: "",
@@ -795,7 +1000,7 @@ function profileForm(id) {
     id ? "Modifier les autorisations" : "Autoriser un utilisateur",
     form(
       "profile-form",
-      `${field("UID du compte Supabase", "id", u.id, "text", `required ${id ? "readonly" : ""} pattern="[0-9a-fA-F-]{36}"`)}${field("Nom affiché", "name", u.name, "text", 'required maxlength="100"')}<label>Rôle<select name="role">${Object.entries(
+      `${id ? `<input type="hidden" name="id" value="${esc(u.id)}"><div class="notice">${esc(u.email || u.name)}</div>` : field("UID du compte Supabase existant", "id", "", "text", `required pattern="[0-9a-fA-F-]{36}"`)}${field("Nom affiché", "name", u.name, "text", 'required maxlength="100"')}<label>Rôle<select name="role">${Object.entries(
         roles,
       )
         .map(
@@ -858,10 +1063,35 @@ async function resizePhoto(file) {
   return c.toDataURL("image/jpeg", 0.72);
 }
 const clickActions = {
-  'activate-owner'(){openModal('Activer mon accès administrateur',form('owner-activation',`${field('E-mail administrateur','email','contact.velorasolution@gmail.com','email','required readonly autocomplete="username"')}${field('Choisissez votre mot de passe','password','','password','required minlength="10" autocomplete="new-password"')}${field('Confirmez le mot de passe','confirm','','password','required minlength="10" autocomplete="new-password"')}<p class="form-hint">Vous recevrez un e-mail de confirmation Supabase. Confirmez votre adresse, puis revenez sur ATOM Store pour vous connecter. Seule l’adresse administrateur réservée peut activer ce premier accès.</p>`,'Créer mon accès'));},
+  "toggle-password"(b) {
+    const input = b.closest(".password-field").querySelector("input");
+    const visible = input.type === "password";
+    input.type = visible ? "text" : "password";
+    b.setAttribute("aria-pressed", String(visible));
+    b.setAttribute(
+      "aria-label",
+      visible ? "Masquer le mot de passe" : "Afficher le mot de passe",
+    );
+  },
+  "create-team-user": () => teamUserForm(),
+  "order-filter"(b) {
+    orderStatus = b.dataset.status;
+    $("#view").innerHTML = views.orders();
+  },
+  "activate-owner"() {
+    openModal(
+      "Activer mon accès administrateur",
+      form(
+        "owner-activation",
+        `${field("E-mail administrateur", "email", "contact.velorasolution@gmail.com", "email", 'required readonly autocomplete="username"')}${field("Choisissez votre mot de passe", "password", "", "password", 'required minlength="10" autocomplete="new-password"')}${field("Confirmez le mot de passe", "confirm", "", "password", 'required minlength="10" autocomplete="new-password"')}<p class="form-hint">Vous recevrez un e-mail de confirmation Supabase. Confirmez votre adresse, puis revenez sur ATOM Store pour vous connecter. Seule l’adresse administrateur réservée peut activer ce premier accès.</p>`,
+        "Créer mon accès",
+      ),
+    );
+  },
   "dashboard-category"(b) {
     dashboardCategory = b.dataset.category;
     $("#view").innerHTML = views.dashboard();
+    arrangeDashboard();
   },
   alerts() {
     const low = activeProducts().filter((p) => p.qty - p.reserved <= p.minimum);
@@ -883,7 +1113,10 @@ const clickActions = {
     page = next;
     query = "";
     filter = "all";
-    if (next === "orders") orderOffset = 0;
+    if (next === "orders") {
+      orderOffset = 0;
+      orderStatus = "all";
+    }
     if (next === "movements") movementOffset = 0;
     render();
     window.scrollTo(0, 0);
@@ -1114,12 +1347,27 @@ const clickActions = {
   },
 };
 const forms = {
-  async 'owner-activation'(f){
-    if(f.elements.password.value!==f.elements.confirm.value)throw new Error('Les mots de passe ne correspondent pas.');
-    const {data,error}=await client.auth.signUp({email:'contact.velorasolution@gmail.com',password:f.elements.password.value,options:{emailRedirectTo:location.origin}});
-    if(error)throw error;
-    if(data.session){session=data.session;loadPending();modal.close();await refresh();}
-    else {openModal('Confirmez votre adresse e-mail',`<div class="help-text"><p>Consultez la boîte <strong>contact.velorasolution@gmail.com</strong> et cliquez sur le lien de confirmation Supabase.</p><p>Revenez ensuite sur cette application et connectez-vous avec le mot de passe que vous venez de choisir. Si le lien de confirmation ouvre une page indisponible, votre adresse peut tout de même être confirmée : revenez ici pour vous connecter.</p></div><div class="modal-actions">${action('close','Retour à la connexion','','','primary')}</div>`);}
+  "team-create-form": (f) => createTeamAccount(f),
+  async "owner-activation"(f) {
+    if (f.elements.password.value !== f.elements.confirm.value)
+      throw new Error("Les mots de passe ne correspondent pas.");
+    const { data, error } = await client.auth.signUp({
+      email: "contact.velorasolution@gmail.com",
+      password: f.elements.password.value,
+      options: { emailRedirectTo: location.origin },
+    });
+    if (error) throw error;
+    if (data.session) {
+      session = data.session;
+      loadPending();
+      modal.close();
+      await refresh();
+    } else {
+      openModal(
+        "Confirmez votre adresse e-mail",
+        `<div class="help-text"><p>Consultez la boîte <strong>contact.velorasolution@gmail.com</strong> et cliquez sur le lien de confirmation Supabase.</p><p>Revenez ensuite sur cette application et connectez-vous avec le mot de passe que vous venez de choisir. Si le lien de confirmation ouvre une page indisponible, votre adresse peut tout de même être confirmée : revenez ici pour vous connecter.</p></div><div class="modal-actions">${action("close", "Retour à la connexion", "", "", "primary")}</div>`,
+      );
+    }
   },
   "global-search"(f) {
     page = "products";
@@ -1296,6 +1544,8 @@ document.addEventListener("change", (e) => {
     $("#products-results").innerHTML = productResults();
   }
   if (t.name === "discount_type") saleTotal();
+  if (t.closest("#team-create-form") && t.name === "role")
+    $("#team-role-help").textContent = roleHelp(t.value);
   if (t.id === "stock-product") {
     const p = getP(t.value),
       f = t.closest("form");

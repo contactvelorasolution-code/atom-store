@@ -53,3 +53,13 @@ Les indicateurs mensuels reposent sur les commandes créées au cours de chaque 
 ## Déploiement ATOM Store
 
 Le compte propriétaire est réservé à contact.velorasolution@gmail.com. Le script OWNER_ACTIVATION.sql active son profil administrateur seulement après confirmation de cette adresse e-mail. Garder la confirmation e-mail activée dans Supabase Auth. La première connexion permet au propriétaire de choisir son propre mot de passe.
+
+## Version 1.2 — responsive et équipe
+
+Interface plus lisible sur téléphone, boutons tactiles, formulaires adaptés, filtres de commandes et affichage/masquage des mots de passe.
+
+Créer un compte : **Plus > Paramètres > Équipe & autorisations > Créer un compte**. Renseigner nom, e-mail, rôle Administrateur/Gestionnaire/Vendeur et mot de passe initial. Aucun envoi e-mail requis pour les comptes créés par un administrateur.
+
+La mise à jour existante comprend UPDATE_TEAM.sql, UPDATE_STATE_12.sql et le déploiement de l’Edge Function team-admin. Ces composants sont déjà appliqués sur le Supabase du projet hébergé. Les nouvelles installations doivent exécuter INSTALL.sql puis UPDATE_TEAM.sql et déployer la fonction.
+
+Rapport complet : **AUDIT_FONCTIONNEL.md**. Synthèse dans **Plus > État & améliorations**, réservée aux administrateurs.

@@ -62,10 +62,20 @@ Ces modules doivent utiliser les mêmes transactions et contrôles de rôle lors
 
 ## Vérification
 
-Relecture du code et compilation de production uniquement. Aucun test fonctionnel ou navigateur, aucune exécution du SQL et aucun accès à une base Supabase réelle n’ont été réalisés. Une compilation réussie ne garantit pas le résultat des fonctions SQL ni la compatibilité imprimante.
+Relecture du code et compilation de production uniquement. Aucun test fonctionnel ou navigateur n’a été exécuté. Les scripts SQL ont ensuite été appliqués au Supabase hébergé et les déploiements ont été suivis jusqu’à leur résultat. Une compilation réussie ne garantit pas le résultat des fonctions SQL ni la compatibilité imprimante.
 
 ## Statistiques dashboard 1.1
 
 La fonction state renvoie douze mois de quantités agrégées sur tout l’historique correspondant, sans dépendre de la pagination des commandes. Les montants mensuels ne sont retournés qu’aux administrateurs. Le classement produits utilise les quantités des commandes actuellement livrées sur l’historique complet. Les données restent calculées côté PostgreSQL.
 
 Le graphique orange/bleu/jaune présente les statuts actuels à la date de création de la commande, tandis que le rapport financier utilise les dates d’événements. « Santé du stock » est le pourcentage de références au-dessus du seuil d’alerte : ce n’est pas une prévision ni un objectif inventé.
+
+## Équipe 1.2
+
+L’Edge Function team-admin vérifie le bearer auprès de Supabase Auth, puis le rôle admin actif via RPC. La validation JWT automatique de la passerelle est désactivée pour compatibilité avec les clés asymétriques; l’authentification est effectuée explicitement dans la fonction avant toute opération privilégiée.
+
+La clé service_role est lue uniquement dans l’environnement serveur Supabase; elle n’est ni envoyée au navigateur ni stockée dans le dépôt. Une fonction RPC service-only valide à nouveau l’administrateur et gère la création du profil. Les comptes salariés créés par un administrateur sont confirmés par ce dernier lors de leur création; ce n’est pas une inscription publique ni une invitation par e-mail. Le mot de passe initial est choisi par l’administrateur et doit être communiqué séparément.
+
+Un identifiant de requête et des métadonnées serveur permettent de reprendre une création interrompue entre Auth et le profil, sans créer un autre compte. Le navigateur ne conserve que nom, adresse, rôle et identifiant, jamais le mot de passe. Le journal team_audit conserve l’auteur, la date, le compte et le rôle.
+
+Le rôle vendeur ne peut pas invoquer le provisionnement. Les fonctions service-only sont révoquées à PUBLIC/anon/authenticated. Le compte connecté ne peut pas modifier sa propre autorisation avec la fonction métier; les écritures de profils et de créations sont sérialisées pour éviter une perte concurrente d’administration.

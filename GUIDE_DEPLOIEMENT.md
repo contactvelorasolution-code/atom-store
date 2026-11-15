@@ -93,22 +93,34 @@ Ireo produits efa supprimés nefa mbola voatonona amin’ny facture dia haverina
 
 Ny import dia transaction iray: raha misy erreur dia tsy voasoratra amin’ny ampahany ny données. Tsy afaka averina indroa amin’ny base efa feno izy.
 
-## 7. Manampy mpiasa
+## 7. Manampy administrateur na mpiasa vaovao — version 1.2
 
-1. Créez leur compte e-mail dans Supabase Authentication > Users, avec e-mail confirmé.
-2. Copiez leur **User UID**.
-3. Ao amin’ny application: **Paramètres > Autoriser un compte**.
-4. Apetraho ilay UID, nom affiché ary rôle.
+1. Midira amin’ny compte administrateur actif ao amin’ny ATOM Store.
+2. **Plus > Paramètres > Équipe & autorisations > Créer un compte**.
+3. Ampidiro ny nom, e-mail, rôle ary mot de passe initial.
+4. Raha administrateur hafa no ilaina dia fidio **Administrateur**. Samy manana droits complets izy rehetra.
+5. Hamarino ny adresse sy droits, dia validez.
+6. Tonga dia afaka mifandray amin’ny e-mail sy mot de passe ilay olona; tsy misy invitation e-mail miandry.
+7. Ao amin’ny **Mon compte** no hanovany ny mot de passe.
+
+Ny mot de passe dia 12 caractères minimum, misy majuscule, minuscule ary chiffre. Tsy tehirizina anaty journal na navigateur ilay mot de passe initial. Ny administrateur no mampita azy amin’ilay olona amin’ny fomba mahazatra azy.
+
+**Compte existant** dia mbola azo ampiasaina raha efa misy compte Auth ka mila omena profil/rôle amin’ny UID. Ny **Créer un compte** kosa tsy mila UID ary izy no fomba mahazatra ho an’ny nouveaux utilisateurs.
 
 | Rôle | Accès |
 |---|---|
-| Administrateur | Catalogue, mouvements, ventes, remises, remboursements, prix d’achat, marge, caisse, configuration, utilisateurs, import/export complet |
-| Gestionnaire | Catalogue sans prix d’achat, entrées/sorties/inventaires, fournisseurs/clients, ventes et encaissements |
-| Vendeur | Catalogue, clients, commandes, livraison et encaissements; sans coûts, marges, dépenses, configuration ni mouvements internes |
+| Administrateur | Stock, ventes, coûts d’achat, marges, caisse, paramètres et utilisateurs |
+| Gestionnaire | Stock et mouvements, inventaires, fournisseurs/clients, ventes; sans coûts ni marges |
+| Vendeur | Catalogue, clients, commandes, livraison et encaissements |
 
-Ny gestionnaire dia afaka mandray stock nefa tsy mahita coût d’achat; amin’izay dia coût moyen actuel no ampiasaina. Raha misy nouveau prix fournisseur dia administrateur no manao réception miaraka amin’ilay prix.
+Raha tapaka ny connexion mandritra ny création, avereno amin’ireo informations sy mot de passe initial ireo ihany. Ny identifiant de requête no ahafahana mamerina ilay création nefa tsy manao compte doublon. Aza mamafa ny stockage du navigateur raha mbola tsy fantatra ny résultat.
 
-Le rôle gestionnaire conserve l’accès aux ventes dans cette V1. Tous les comptes autorisés voient les commandes de la boutique. Les rôles et leur périmètre peuvent être affinés lors d’une version suivante.
+### Fametrahana technique 1.2 amin’ny base efa misy
+
+- Alefaso indray mandeha **supabase/UPDATE_TEAM.sql** sy **supabase/UPDATE_STATE_12.sql**.
+- Déployez ny fonction **team-admin** ao amin’ny `supabase/functions/team-admin`.
+- Ny clé service_role dia environnement serveur Supabase ihany; aza ampidirina amin’ny variables VITE.
+- Efa napetraka amin’ny projet Supabase hébergé an’ny ATOM Store ireo tamin’ity livraison ity.
 
 ## 8. Ampiasaina amin’ny téléphone
 
@@ -145,4 +157,4 @@ Le rôle gestionnaire conserve l’accès aux ventes dans cette V1. Tous les com
 
 ## État de livraison
 
-Sources prêtes à configurer et compiler. Compilation Vite effectuée; aucun test fonctionnel, navigateur ou SQL exécuté à la demande de l’utilisateur. Le projet Supabase et le déploiement Vercel restent à créer/configurer par l’utilisateur. Le fonctionnement réel n’a donc pas encore été validé sur ces services.
+Projet hébergé sur Vercel et Supabase configuré. Migrations appliquées et service team-admin déployé. Compilation de production et statut du déploiement contrôlés; pas de scénario fonctionnel ni de contrôle navigateur ou imprimante exécuté, à la demande précédente de l’utilisateur.

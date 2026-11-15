@@ -106,7 +106,7 @@ begin
   'movement_count',case when u.role='vendeur' then 0 else (select count(*) from atom_private.movements) end,
   'expenses',case when admin then coalesce((select jsonb_agg(to_jsonb(e) order by created_at desc) from atom_private.expenses e),'[]'::jsonb) else '[]'::jsonb end,
   'payments',case when admin then coalesce((select jsonb_agg(to_jsonb(p) order by created_at desc) from atom_private.payments p),'[]'::jsonb) else '[]'::jsonb end,
-  'profiles',case when admin then coalesce((select jsonb_agg(to_jsonb(p) order by name) from atom_private.profiles p),'[]'::jsonb) else '[]'::jsonb end,
+  'profiles',case when admin then coalesce((select jsonb_agg(to_jsonb(p)||jsonb_build_object('email',au.email) order by p.name) from atom_private.profiles p left join auth.users au on au.id=p.id),'[]'::jsonb) else '[]'::jsonb end,
   'summary',jsonb_build_object(
    'orders_today',(select count(*) from atom_private.orders where fulfillment<>'cancelled' and (created_at at time zone 'Indian/Antananarivo')::date=(now() at time zone 'Indian/Antananarivo')::date),
    'pending',(select count(*) from atom_private.orders where fulfillment='reserved'),
