@@ -86,3 +86,22 @@ Le SVG des profits héritait de la règle générale `svg { height: 20px }` util
 Présentation des profits revue selon la référence fournie: deux cartes, courbes en aires bleu/rouge et barres or/cyan, avec filtres synchronisés. Les barres de pertes sont signées sous zéro; les séries restent calculées à partir des données serveur. Hauteur SVG explicite pour éviter l’héritage de la taille des icônes. Les cartes sont côte à côte sur grand écran et empilées sur les écrans plus étroits; le défilement des graphiques reste local.
 
 Nouvelle connexion avec présentation Stock, Ventes, Caisse/Profits et Équipe, formulaire distinct et lisibilité adaptée aux deux thèmes. Wordmark ATOM STORE uniquement typographique; carré initial A retiré des écrans et de la facture, favicon remplacé par un colis. Aucun nouveau parcours d’authentification ni lien sans fonctionnalité.
+
+## Filtres — revue du 16 novembre 2026
+Revue du code et de la cascade CSS page par page (sans tests fonctionnels).
+
+| Page | Contrôles corrigés |
+| --- | --- |
+| Tableau de bord | Périodes caisse et graphiques profits : 12 px |
+| Produits | Recherche et filtre stock : 13 px |
+| Ventes | Recherche, dates, boutons et statuts : 13 px ; labels 12 px |
+| Mouvements | Recherche et actions : 13 px |
+| Contacts | Recherche et actions : 13 px |
+| Caisse | Dates et bouton appliquer : 13 px ; labels 12 px |
+| Profits | Période, dates, recherche produit, tri, export : 13 px ; périodes graphiques 12 px |
+| Paramètres / compte | Pas de filtre ; champs de saisie conservés, groupes de configuration explicites |
+| Navigation | Recherche globale : 13 px |
+
+Une feuille finale commune neutralise les héritages et anciennes règles mobiles de 16 px sur les filtres. Cibles tactiles de 44 px sur mobile, zoom utilisateur et focus visibles conservés. Aucun changement général aux titres ou chiffres KPI.
+
+Paramètres : identité de facturation distincte du nom boutique, logo privé Supabase (PNG/JPEG/WebP), contact, référence entreprise, en-tête, pied, note, paiement/Mobile Money, livraison, garantie/retours. Ces données sont figées dans le snapshot entreprise des nouvelles ventes. Les factures antérieures conservent leur identité historique. Logo chargé via URL signée renouvelée à l’ouverture, impression après décodage des images.

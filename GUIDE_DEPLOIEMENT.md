@@ -166,3 +166,6 @@ Dans le dashboard Supabase, ouvrir **Storage > product-photos**. Le bucket est p
 Après le déploiement, actualiser ATOM Store en étant connecté administrateur. Les anciennes photos base64 se transfèrent en arrière-plan. Un message indique les transferts réussis. En cas d’interruption, actualiser plus tard pour reprendre. Les anciennes photos restent visibles jusque-là.
 
 Pour les sauvegardes : conserver également les fichiers du bucket, car l’export JSON contient leurs chemins et ne remplace pas une sauvegarde Storage.
+
+### Paramètres de facturation
+Sur une installation existante, appliquer `supabase/UPDATE_DOCUMENTS.sql` après les mises à jour précédentes. Le stockage privé `product-photos` reçoit aussi les logos ; les anciens objets sont conservés pour les factures historiques. Les nouvelles ventes figent l’identité et les conditions commerciales. Les factures anciennes ne reçoivent pas rétroactivement les nouveaux textes. Les champs sont du texte brut, jamais du HTML.

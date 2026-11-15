@@ -75,3 +75,10 @@
   html[data-theme=dark] #modal .invoice-lines tr:hover,
   html[data-theme=dark] #modal .invoice-lines td { background: #fff !important; }
 }
+.invoice-logo { width: 64px; max-height: 70px; object-fit: contain; flex-shrink: 0; align-self: flex-start; }
+.invoice-brand { gap: 12px; min-width: 0; }
+.invoice-brand>div { min-width: 0; overflow-wrap: anywhere; }
+.invoice-note { white-space: pre-line; overflow-wrap: anywhere; }
+.invoice-notes { break-inside: avoid; }
+.invoice-footer p { white-space: pre-line; overflow-wrap: anywhere; }
+@media print { .invoice-logo { width: 52px; max-height: 58px; } }

@@ -6,7 +6,7 @@
 .auth-header { max-width: 1300px; margin: auto; padding: 28px 36px; display: flex; align-items: center; justify-content: space-between; gap: 20px; }
 .auth-brand { display: flex; align-items: center; min-width: 0; }
 .auth-header .appearance-login { position: static; margin: 0; box-shadow: none; background: transparent; border: 1px solid #dce3d4; min-height: 44px; font-size: 12px; }
-.auth-content { display: grid; grid-template-columns: minmax(0,1.13fr) minmax(0,.9fr); gap: 64px; align-items: center; max-width: 1300px; min-height: calc(100dvh - 102px); padding: 14px 36px 54px; margin: auto; }
+.auth-content { display: grid; grid-template-columns: minmax(0,.9fr) minmax(0,1.13fr); gap: 64px; align-items: center; max-width: 1300px; min-height: calc(100dvh - 102px); padding: 14px 36px 54px; margin: auto; }
 .auth-content:focus { outline: none; }
 .auth-intro { display: flex; flex-direction: column; justify-content: center; min-width: 0; min-height: 620px; border: 1px solid #e0e8d7; border-radius: 28px; padding: 46px 40px; background: #eaf0e1; }
 .auth-eyebrow { display: block; color: #60714e; font-size: 10px; letter-spacing: .15em; font-weight: 600; }
@@ -84,4 +84,23 @@
   html[data-theme=dark] .auth-access { border-color: #3c4d32; }
   html[data-theme=dark] .auth-access>span { background: #2b3d24; color: #c1dba2; }
   html[data-theme=dark] .auth-header .appearance-login { background: #1b251d; border-color: #455639; color: #d6e5ca; }
+}
+.auth-header .appearance-login { width: 44px; height: 44px; min-width: 44px; padding: 0; display: inline-grid; place-items: center; }
+.auth-header .appearance-login svg { width: 20px; height: 20px; }
+/* Compact typography for period controls, independent of heading inheritance. */
+:is(.profit-visual-controls,.profit-toolbar,.studio-card-head) select,
+:is(.profit-visual-controls,.profit-toolbar,.studio-card-head) select option { font-size: 12px; font-weight: 450; line-height: 1.4; letter-spacing: 0; }
+.profit-visual-controls select { min-height: 40px; }
+.settings-company fieldset { border: 1px solid #d9e0d3; border-radius: 12px; padding: 18px; display: grid; gap: 16px; min-width: 0; margin: 0; }
+.settings-company legend { padding: 0 7px; font-size: 13px; font-weight: 550; }
+.settings-company label { display: grid; gap: 7px; font-size: 13px; }
+.settings-company textarea { min-height: 90px; resize: vertical; }
+.settings-company .check { display: flex; align-items: center; }
+.settings-logo { max-width: 150px; max-height: 85px; object-fit: contain; background: #fff; border: 1px solid #d9e0d3; border-radius: 8px; padding: 8px; }
+@media (max-width:760px) {
+  .settings-company fieldset { padding: 14px 12px; }
+  :is(.profit-visual-controls,.profit-toolbar,.studio-card-head) select { min-height: 44px; }
+}
+@media screen {
+  html[data-theme=dark] .settings-company fieldset { border-color: #45563b; }
 }

@@ -1,0 +1,11 @@
+/* Shared filter scale for every application page. */
+:is(.toolbar,.sales-filters,.report-filters,.profit-toolbar,.profit-range,.profit-product-filters,.profit-visual-controls,.studio-card-head,.global-search) :is(input,select,option,button),
+.filter-chips button { font-size: 13px; font-weight: 450; line-height: 1.45; letter-spacing: -.01em; }
+:is(.sales-filters,.report-filters,.profit-range) label { font-size: 12px; font-weight: 500; line-height: 1.5; }
+:is(.toolbar,.sales-filters,.report-filters,.profit-toolbar,.profit-range,.profit-product-filters,.profit-visual-controls,.studio-card-head,.global-search) input::placeholder { font-size: inherit; font-weight: 400; opacity: 1; }
+:is(.toolbar,.sales-filters,.report-filters,.profit-range,.profit-product-filters) :is(input,select) { min-width: 0; max-width: 100%; }
+:is(.profit-visual-controls,.studio-card-head) :is(select,option),.profit-card-period { font-size: 12px; }
+.filter-chips button { min-height: 40px; }
+@media (max-width:760px) {
+  :is(.toolbar,.sales-filters,.report-filters,.profit-toolbar,.profit-range,.profit-product-filters,.profit-visual-controls,.studio-card-head) :is(input,select,button),.filter-chips button { min-height: 44px; }
+}
