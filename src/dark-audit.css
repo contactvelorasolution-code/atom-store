@@ -58,3 +58,8 @@
   .studio-chart rect[fill^="url("], .monthly-chart rect { stroke: #5a7043; stroke-width: .8; }
   html[data-theme=dark] .studio-chart rect[fill^="url("], html[data-theme=dark] .monthly-chart rect { stroke: #c5d4ad; }
 }
+@media screen {
+  html:not([data-theme=dark]) .kpi.accent,
+  html:not([data-theme=dark]) .kpi.accent strong { color: #172019 !important; }
+  html:not([data-theme=dark]) .kpi.accent small { color: #344a26 !important; }
+}
