@@ -158,3 +158,11 @@ Raha tapaka ny connexion mandritra ny création, avereno amin’ireo information
 ## État de livraison
 
 Projet hébergé sur Vercel et Supabase configuré. Migrations appliquées et service team-admin déployé. Compilation de production et statut du déploiement contrôlés; pas de scénario fonctionnel ni de contrôle navigateur ou imprimante exécuté, à la demande précédente de l’utilisateur.
+
+## Photos dans Supabase Storage — 1.4
+
+Dans le dashboard Supabase, ouvrir **Storage > product-photos**. Le bucket est privé. Un utilisateur actif peut voir les photos dans ATOM Store; seul un administrateur peut en envoyer ou modifier.
+
+Après le déploiement, actualiser ATOM Store en étant connecté administrateur. Les anciennes photos base64 se transfèrent en arrière-plan. Un message indique les transferts réussis. En cas d’interruption, actualiser plus tard pour reprendre. Les anciennes photos restent visibles jusque-là.
+
+Pour les sauvegardes : conserver également les fichiers du bucket, car l’export JSON contient leurs chemins et ne remplace pas une sauvegarde Storage.

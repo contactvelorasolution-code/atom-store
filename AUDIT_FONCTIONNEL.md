@@ -142,3 +142,19 @@ Tous les administrateurs ont les mêmes droits complets. Ne choisir ce rôle que
 ## Limites de cette livraison
 
 Les fonctionnalités absentes indiquées dans ce rapport ne sont pas implémentées implicitement par le redesign. Les nouvelles créations n’ont pas été essayées avec un compte fictif, conformément à la demande de ne pas exécuter de tests. Les comptes existants et les données métier ne sont ni supprimés ni remplacés par cette mise à jour.
+
+## Mise à jour 1.3 : police et sorties de caisse
+
+La police Inter Variable est désormais chargée depuis le bundle local (pas seulement déclarée comme préférence). La licence de la police accompagne le projet. Les tailles mobiles restent lisibles et les montants utilisent des chiffres tabulaires.
+
+La caisse dispose d’un panneau d’accès direct aux achats de marchandises et aux autres dépenses. Les sorties peuvent enregistrer bénéficiaire/fournisseur, référence et note, visibles dans le détail et le CSV. Les rapports se chargent à l’ouverture de la caisse et se recalculent après saisie d’une dépense. Aucun stock n’est ajouté automatiquement par une sortie d’argent.
+
+La fonction de clôture de caisse et le rapprochement d’une avance à un employé restent hors périmètre : saisir ici les paiements effectifs, pas une intention d’achat ou une simple enveloppe budgétaire.
+
+## Mise à jour 1.4 : nouvelle référence visuelle et bucket
+
+Le thème et le login sont désormais harmonisés en gris clair, blanc et vert citron. Le dashboard inclut des widgets adaptés au stock et à la caisse, sans faux numéros de carte bancaire, objectifs ou données d’exemple. La vue administrative des flux offre les périodes 7 jours / ce mois / cette année.
+
+Les nouvelles photos sont stockées dans le bucket privé product-photos; les anciennes photos base64 sont transférées au prochain chargement administrateur. Les quantités et prix restent inchangés par ce transfert. Les noms d’objets sont stockés en base et les utilisateurs actifs reçoivent des URLs signées. Les sauvegardes doivent comprendre aussi les fichiers Storage. Aucun transfert n’est annoncé comme terminé tant que le navigateur administrateur ne l’a pas exécuté.
+
+Limites restantes : nettoyage des photos orphelines, sauvegarde/restauration du bucket et renouvellement d’un lien signé après une très longue session sans activité. Les nouvelles photos sont limitées par le bucket à 3 Mo et sont normalement réduites à 480 px avant envoi.

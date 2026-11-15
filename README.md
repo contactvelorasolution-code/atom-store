@@ -63,3 +63,21 @@ Créer un compte : **Plus > Paramètres > Équipe & autorisations > Créer un co
 La mise à jour existante comprend UPDATE_TEAM.sql, UPDATE_STATE_12.sql et le déploiement de l’Edge Function team-admin. Ces composants sont déjà appliqués sur le Supabase du projet hébergé. Les nouvelles installations doivent exécuter INSTALL.sql puis UPDATE_TEAM.sql et déployer la fonction.
 
 Rapport complet : **AUDIT_FONCTIONNEL.md**. Synthèse dans **Plus > État & améliorations**, réservée aux administrateurs.
+
+## Version 1.3 — typographie et dépenses
+
+Police Inter Variable réellement chargée et auto-hébergée, via @fontsource-variable/inter 5.3.0 (licence OFL dans public/INTER-OFL.txt). Typographie plus proche de Linear, avec poids et espacement harmonisés.
+
+Dans Caisse & rapports : accès immédiat à Achat de marchandises et Autre dépense, montant, mode de paiement, bénéficiaire, référence et note. Historique détaillé et export CSV enrichi. Le paiement d’un achat est une sortie de caisse; la réception physique se saisit séparément dans le stock.
+
+Base existante : appliquer UPDATE_EXPENSES.sql avant de déployer le frontend 1.3. Les anciens enregistrements sont conservés et leurs nouveaux champs restent vides.
+
+## Version 1.4 — dashboard clair et photos Storage
+
+Nouveau thème gris clair / blanc / vert citron, interface et login harmonisés avec la dernière référence visuelle. Dashboard fondé sur les vraies données : flux de caisse, graphique entrées/sorties, carte de stock, disponibilité, dépenses, santé du stock et dernières opérations.
+
+Les photos vont dans le bucket privé Supabase **product-photos**. Les lectures passent par des URLs signées; les écritures sont réservées aux administrateurs. La base ne conserve ensuite que le chemin de l’objet. Les anciennes photos base64 sont transférées automatiquement lors de l’ouverture de l’application par un administrateur, sans modifier les quantités ni les prix. Garder la page ouverte le temps du transfert; il reprend à une actualisation ultérieure en cas d’interruption.
+
+Sur une base existante, appliquer **UPDATE_EXPENSES.sql** puis **UPDATE_STORAGE.sql** avant le déploiement frontend. Sur le projet hébergé, ces migrations sont déjà appliquées. Pour une nouvelle installation à partir de INSTALL.sql version 1.4, ne pas rejouer UPDATE_EXPENSES.sql car les nouvelles colonnes y sont déjà incluses; installer uniquement UPDATE_TEAM.sql et UPDATE_STORAGE.sql après INSTALL.sql, puis la fonction team-admin.
+
+Le JSON de sauvegarde contient désormais les chemins des photos Storage. La sauvegarde des fichiers du bucket est donc à prévoir séparément de celle de PostgreSQL.

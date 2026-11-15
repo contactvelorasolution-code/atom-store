@@ -32,7 +32,7 @@ Les requêtes de reprise sont liées à l’auteur et au contenu exact. Le journ
 
 ## Mobile et données
 
-HTML/CSS/JS natif avec Vite, Supabase JS exact et lockfile. Pas de bibliothèque UI ni de fontes externes. Photos JPEG redimensionnées à 480 px, stockées dans PostgreSQL comme données image; choix simple pour le petit catalogue existant. Pour un grand catalogue, déplacer les photos vers Supabase Storage avec policies adaptées.
+HTML/CSS/JS natif avec Vite, Supabase JS exact et lockfile. Pas de bibliothèque UI ni de fontes externes. Photos nouvelles redimensionnées à 480 px, puis envoyées au bucket privé Supabase product-photos. PostgreSQL conserve le chemin, pas le contenu base64. Les anciens fichiers base64 sont migrés automatiquement au prochain chargement administrateur. Les URLs signées durent une heure et sont renouvelées lors des chargements de données.
 
 Catalogue et contacts chargés intégralement; commandes et mouvements paginés par 100. Les recherches de commandes/mouvements portent sur la page chargée, annoncé dans l’interface. Un compteur de révision léger est interrogé toutes les 30 s pour éviter de retélécharger les photos sans changement. Rafraîchissement suspendu pendant une modale; les prix et quantités restent revalidés côté base au moment d’enregistrer.
 
@@ -79,3 +79,11 @@ La clé service_role est lue uniquement dans l’environnement serveur Supabase;
 Un identifiant de requête et des métadonnées serveur permettent de reprendre une création interrompue entre Auth et le profil, sans créer un autre compte. Le navigateur ne conserve que nom, adresse, rôle et identifiant, jamais le mot de passe. Le journal team_audit conserve l’auteur, la date, le compte et le rôle.
 
 Le rôle vendeur ne peut pas invoquer le provisionnement. Les fonctions service-only sont révoquées à PUBLIC/anon/authenticated. Le compte connecté ne peut pas modifier sa propre autorisation avec la fonction métier; les écritures de profils et de créations sont sérialisées pour éviter une perte concurrente d’administration.
+
+## Photos et dashboard 1.4
+
+Le bucket product-photos est privé, limité aux JPEG/PNG/WebP de 3 Mo. Les utilisateurs actifs peuvent obtenir des URLs signées, tandis que les opérations d’écriture exigent le rôle administrateur. Un lien déjà signé reste utilisable jusqu’à son expiration d’une heure, même si le compte est désactivé entre-temps.
+
+La migration automatique ne modifie le chemin en base qu’après réussite de l’upload et si la photo source est toujours celle attendue. Elle ne touche ni au stock ni au prix. Les photos base64 restent affichables tant qu’elles ne sont pas transférées. Des objets non référencés peuvent rester après une saisie annulée ou une modification concurrente; un nettoyage contrôlé pourra être ajouté.
+
+Le dashboard administratif calcule les flux de caisse sur 7 jours, le mois ou l’année à partir des événements réels de paiements, dépenses et corrections. Il ne présente pas ces flux comme un solde comptable avec fonds d’ouverture. Les comptes non administrateurs voient les agrégats de stock et de commandes autorisés, sans les données de caisse ni coûts.

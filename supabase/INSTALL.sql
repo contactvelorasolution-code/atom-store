@@ -57,7 +57,7 @@ create table atom_private.payments (
 );
 create table atom_private.expenses (
  id text primary key default gen_random_uuid()::text, created_at timestamptz not null default now(),
- label text not null check(length(label)>0), category text not null, amount numeric(16,2) not null check(amount>0),
+ label text not null check(length(label)>0), category text not null, beneficiary text not null default '' check(length(beneficiary)<=200), reference text not null default '' check(length(reference)<=100), note text not null default '' check(length(note)<=1000), amount numeric(16,2) not null check(amount>0),
  mode text not null check(mode in ('Espèces','MVola','Orange Money','Airtel Money','Virement')),
  actor uuid references auth.users(id), actor_name text not null, voided boolean not null default false, void_reason text not null default '', voided_at timestamptz
 );
@@ -302,7 +302,7 @@ begin
    update atom_private.orders set fulfillment='cancelled',cancelled_at=now(),note=note||E'\nAnnulation : '||why where id=o.id;
   end if;
  elsif p_action='expense' then
-  insert into atom_private.expenses(label,category,amount,mode,actor,actor_name) values(trim(p_payload->>'label'),coalesce(p_payload->>'category','Autre'),(p_payload->>'amount')::numeric,p_payload->>'mode',u.id,u.name);
+  insert into atom_private.expenses(label,category,amount,mode,actor,actor_name,beneficiary,reference,note) values(trim(p_payload->>'label'),coalesce(p_payload->>'category','Autre'),(p_payload->>'amount')::numeric,p_payload->>'mode',u.id,u.name,trim(coalesce(p_payload->>'beneficiary','')),trim(coalesce(p_payload->>'reference','')),trim(coalesce(p_payload->>'note','')));
  elsif p_action='void_expense' then
   why:=trim(coalesce(p_payload->>'reason',''));
   if length(why)<3 then raise exception 'Motif obligatoire'; end if;
