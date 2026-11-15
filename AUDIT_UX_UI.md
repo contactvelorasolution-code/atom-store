@@ -79,3 +79,10 @@ Tailles de police antérieures conservées. Contrastes calculés sur les couleur
 Les libellés de profits utilisent désormais « Résultat estimé » sur le dashboard, la page Profits, le graphique accessible et les exports CSV. Les formules restent identiques.
 
 Le SVG des profits héritait de la règle générale `svg { height: 20px }` utilisée pour les icônes. Il possède maintenant une hauteur dédiée de 320 px sur desktop et 280 px sur mobile, des axes plus lisibles et un défilement horizontal local pour préserver la lisibilité des dates et montants. Le fond du bloc profil, de son avatar et des boutons en haut à droite est explicitement défini pour le thème sombre, y compris au survol.
+
+
+### Référence graphique et identité textuelle
+
+Présentation des profits revue selon la référence fournie: deux cartes, courbes en aires bleu/rouge et barres or/cyan, avec filtres synchronisés. Les barres de pertes sont signées sous zéro; les séries restent calculées à partir des données serveur. Hauteur SVG explicite pour éviter l’héritage de la taille des icônes. Les cartes sont côte à côte sur grand écran et empilées sur les écrans plus étroits; le défilement des graphiques reste local.
+
+Nouvelle connexion avec présentation Stock, Ventes, Caisse/Profits et Équipe, formulaire distinct et lisibilité adaptée aux deux thèmes. Wordmark ATOM STORE uniquement typographique; carré initial A retiré des écrans et de la facture, favicon remplacé par un colis. Aucun nouveau parcours d’authentification ni lien sans fonctionnalité.

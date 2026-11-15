@@ -59,3 +59,50 @@
 @media (max-width: 760px) {
   .profit-chart { height: 280px; min-height: 280px; }
 }
+/* Reference-inspired area and P&L cards. */
+.profit-visual-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 22px; }
+.profit-visual-card { min-width: 0; padding: 20px 20px 12px; border: 1px solid #e9ede6; border-radius: 20px; background: #fff; }
+.profit-visual-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-bottom: 18px; margin-bottom: 14px; border-bottom: 1px solid #edf0e9; flex-wrap: wrap; }
+.profit-visual-head h3 { font-size: 16px; font-weight: 560; letter-spacing: -.03em; color: #202a22; margin: 0; }
+.profit-visual-controls { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+.profit-visual-controls select { min-height: 40px; width: auto; min-width: 116px; padding: 8px 12px; font-size: 12px; background: #fff; border-color: #e0e6da; }
+.profit-card-period { border: 1px solid #e0e6da; border-radius: 9px; padding: 9px 12px; color: #596456; font-size: 12px; }
+.profit-visual-legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 11px; color: #687163; }
+.profit-visual-legend>span { display: inline-flex; gap: 7px; align-items: center; }
+.profit-visual-legend i { display: inline-block; width: 12px; height: 12px; border-radius: 4px; }
+.area-blue-key { background: #3982fa; }
+.area-red-key { background: #ed6663; }
+.bar-gold-key { background: linear-gradient(#ffbd45,#ffe8b2); border: 1px solid #d8a03c; }
+.bar-cyan-key { background: linear-gradient(#55cfee,#b8edf9); border: 1px solid #389db8; }
+.profit-visual-card .profit-chart { width: 100%; height: 340px; min-height: 340px; min-width: 520px; max-height: none; }
+.profit-visual-card .profit-chart text { font-size: 14px; fill: #7a8375; font-weight: 400; }
+.profit-visual-card .profit-chart line { stroke: #edf0e9; stroke-width: 1; }
+.profit-visual-card .profit-chart .profit-zero { stroke: #b2bcaa; }
+.profit-curve-gross { stroke: #3679ed; stroke-width: 2.2; fill: none; }
+.profit-curve-result { stroke: #df5757; stroke-width: 2.2; fill: none; }
+.profit-curve-point { fill: #df5757; stroke: #fff; stroke-width: 1; opacity: .25; }
+.profit-curve-point:hover { opacity: 1; r: 5; }
+.profit-bar-profit { stroke: #b98424; stroke-width: .65; }
+.profit-bar-loss { stroke: #298ca9; stroke-width: .65; }
+@media (max-width: 1450px) {
+  .profit-visual-grid { grid-template-columns: minmax(0,1fr); }
+}
+@media (max-width: 760px) {
+  .profit-visual-card { padding: 16px 12px 8px; border-radius: 16px; }
+  .profit-visual-card .profit-chart { height: 300px; min-height: 300px; min-width: 560px; }
+  .profit-visual-head { gap: 12px; margin-bottom: 8px; }
+  .profit-visual-controls { justify-content: space-between; width: 100%; gap: 12px; }
+  .profit-visual-controls select { font-size: 16px; min-height: 44px; }
+}
+@media screen {
+  html[data-theme=dark] .profit-visual-card { background: #1a231c; border-color: #364331; }
+  html[data-theme=dark] .profit-visual-head { border-color: #364331; }
+  html[data-theme=dark] :is(.profit-visual-legend,.profit-card-period) { color: #b5c1af; border-color: #526148; }
+  html[data-theme=dark] .profit-visual-card .profit-chart text { fill: #b5c1af; }
+  html[data-theme=dark] .profit-visual-card .profit-chart line { stroke: #35422f; }
+  html[data-theme=dark] .profit-visual-card .profit-chart .profit-zero { stroke: #839677; }
+  html[data-theme=dark] .profit-curve-gross { stroke: #7eafff; }
+  html[data-theme=dark] .profit-curve-result { stroke: #ff9490; }
+  html[data-theme=dark] .profit-curve-point { fill: #ff9490; stroke: #1a231c; }
+  html[data-theme=dark] .profit-area-fill { opacity: .9; }
+}

@@ -118,3 +118,10 @@ Résultat estimé = CA marchandises net − coût vendu + livraison facturée �
 Les sorties et corrections d’inventaire sont présentées séparément avec leur valorisation historique. Le résultat après écarts de stock reste une estimation, à distinguer du résultat de base; s’il manque une valorisation de mouvement, cet indicateur est indisponible. Des coûts d’achat manquants/nuls et les factures importées sont signalés comme faits de qualité des données.
 
 Rapprochement SQL sur les données présentes: zéro écart entre CA/marge des produits, catégories, vendeurs et résultat cumulé du graphique. Calculs des contrastes des couleurs opaques principales: texte sombre 13,82:1; secondaire 8,41:1; champs 15,60:1; bouton principal 10,17:1. Cela ne constitue pas une certification de tous les états visuels. Aucune suite de tests métier ni transaction fictive exécutée; pages authentifiées et défilement réel restent à vérifier dans une session autorisée.
+
+
+## Présentation des graphiques et de la connexion
+
+Les profits sont présentés en deux cartes: courbes lissées de marge brute/résultat avec dégradés bleu et rouge, puis barres de bénéfices/pertes or et cyan. Les filtres existants s’appliquent aux deux vues. Les pertes sont dessinées sous zéro, avec la même unité que les bénéfices; elles ne sont pas empilées comme un revenu positif. En regroupement mensuel, les segments représentent les sommes des résultats journaliers positifs et négatifs et leur différence retrouve le résultat mensuel. La courbe utilise une interpolation sans dépassement des valeurs voisines. Les tableaux accessibles et les montants exacts sont conservés; aucun changement de formule côté base.
+
+La connexion présente les quatre fonctions principales et donne la priorité au formulaire en mobile. Identité textuelle ATOM STORE en majuscules, sans monogramme dans le login, le menu ou la facture. Le favicon représente un colis sans lettre. Le thème clair/sombre et les comptes existants sont conservés.
