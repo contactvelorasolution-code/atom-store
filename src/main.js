@@ -985,6 +985,7 @@ const views = {
   },
 };
 const photoVariants=new Map();
+const photoLoading=new Set();
 const imageJob={running:false,stop:false,total:0,done:0,success:0,failed:0,current:'',errors:[]};
 function imageProgress() {
  if(!imageJob.total)return '';
@@ -1058,7 +1059,7 @@ function productResults() {
       (filter !== "low" || p.qty - p.reserved <= p.minimum) &&
       (filter !== "out" || p.qty - p.reserved === 0),
   );
-  return `<div class="counter">${list.length} produit(s)</div><div class="product-grid">${list.length ? list.slice(0,productLimit).map((p) => `<div class="product-photo-card"><button class="product" data-action="product-detail" data-id="${esc(p.id)}"><div class="product-top">${safeImage(p.photo_url || p.photo) ? `<img src="${safeImage(p.photo_url || p.photo)}" alt="" loading="lazy" decoding="async" width="240" height="150">` : ic("box")}${badge(p.active ? (p.qty - p.reserved <= 0 ? "Rupture" : p.qty - p.reserved <= p.minimum ? "Stock faible" : "Disponible") : "Archivé", p.qty - p.reserved <= p.minimum ? "warn" : "")}</div><div class="product-info"><div class="category">${esc(p.category || "Produit")}</div><h3>${esc(p.name)}</h3><small>${esc(p.sku || p.location || "Sans référence")}</small><div class="product-meta"><b>${money(p.sell)}</b><span>${number(p.qty - p.reserved)} dispo.<br>${number(p.reserved)} réservé(s)</span></div></div></button>${admin()&&p.active?action("auto-product-photo","","refresh",`data-id="${esc(p.id)}" aria-label="Rechercher une photo pour ${esc(p.name)}" title="Rechercher une photo sur Internet"`,"icon photo-refresh"):""}</div>`).join("") : empty("Aucun produit ne correspond à votre recherche.")}</div>${list.length>productLimit?action("more-products","Afficher plus","down"):""}`;
+  return `<div class="counter">${list.length} produit(s)</div><div class="product-grid">${list.length ? list.slice(0,productLimit).map((p) => `<div class="product-photo-card"><button class="product" data-action="product-detail" data-id="${esc(p.id)}"><div class="product-top">${safeImage(p.photo_url || p.photo) ? `<img src="${safeImage(p.photo_url || p.photo)}" alt="" loading="lazy" decoding="async" width="240" height="150">` : ic("box")}${badge(p.active ? (p.qty - p.reserved <= 0 ? "Rupture" : p.qty - p.reserved <= p.minimum ? "Stock faible" : "Disponible") : "Archivé", p.qty - p.reserved <= p.minimum ? "warn" : "")}</div><div class="product-info"><div class="category">${esc(p.category || "Produit")}</div><h3>${esc(p.name)}</h3><small>${esc(p.sku || p.location || "Sans référence")}</small><div class="product-meta"><b>${money(p.sell)}</b><span>${number(p.qty - p.reserved)} dispo.<br>${number(p.reserved)} réservé(s)</span></div></div></button>${admin()&&p.active?action("auto-product-photo","","refresh",`data-id="${esc(p.id)}" aria-label="Rechercher une photo pour ${esc(p.name)}" title="Rechercher une photo sur Internet" ${photoLoading.has(p.id)?'disabled aria-busy="true"':''}`,`icon photo-refresh ${photoLoading.has(p.id)?'is-loading':''}`):""}</div>`).join("") : empty("Aucun produit ne correspond à votre recherche.")}</div>${list.length>productLimit?action("more-products","Afficher plus","down"):""}`;
 }
 function pager(type, total, offset) {
   return `<div class="pager">${action("paginate", "Précédent", "", `data-type="${type}" data-offset="${Math.max(0, offset - 100)}" ${offset === 0 ? "disabled" : ""}`)}<span>${Math.min(offset + 1, total)}–${Math.min(offset + 100, total)} / ${total}</span>${action("paginate", "Suivant", "", `data-type="${type}" data-offset="${offset + 100}" ${offset + 100 >= total ? "disabled" : ""}`)}</div>`;
@@ -1621,8 +1622,29 @@ const clickActions = {
   'stop-product-photos'(){imageJob.stop=true;updateImageProgress();},
   'search-form-photo':()=>searchFormPhoto(),
   async 'auto-product-photo'(b){
-    if(!admin()||imageJob.running)return;const p=getP(b.dataset.id);if(!p)return;
-    setBusy(true);try{const variant=(photoVariants.get(p.id)??(p.photo?1:0));await storeFoundPhoto({...p,_variant:variant},p.id);photoVariants.set(p.id,variant+1);notify('Photo du produit mise à jour.');}finally{setBusy(false);}await refresh();
+    if(!admin()||imageJob.running||photoLoading.has(b.dataset.id))return;
+    const p=getP(b.dataset.id);if(!p)return;
+    const uid=session.user.id,previousRevision=Number(db.settings.revision),snapshot={...p};
+    photoLoading.add(p.id);b.disabled=true;b.classList.add('is-loading');b.setAttribute('aria-busy','true');
+    try{
+      const variant=photoVariants.get(p.id)??(p.photo?1:0),found=await storeFoundPhoto({...snapshot,_variant:variant},p.id);
+      if(uid!==session?.user.id)return;
+      photoVariants.set(p.id,variant+1);
+      const current=getP(p.id);if(current){current.photo=found.path;current.version=Math.max(current.version,snapshot.version+1);}
+      const {data:signed,error:signError}=await client.storage.from('product-photos').createSignedUrl(found.path,3600);
+      if(signError)throw signError;
+      photoUrls.set(found.path,{url:signed.signedUrl,until:Date.now()+3300000});if(current)current.photo_url=signed.signedUrl;
+      // Patch only the media in this card; do not rebuild the catalogue or reset focus/scroll.
+      const card=[...document.querySelectorAll('.product-photo-card')].find(el=>el.querySelector('[data-action="auto-product-photo"]')?.dataset.id===p.id);
+      const media=card?.querySelector('.product-top');
+      if(media){let img=media.querySelector('img');if(!img){media.querySelector('svg')?.remove();img=document.createElement('img');img.alt='';img.width=240;img.height=150;img.decoding='async';media.prepend(img);}img.src=signed.signedUrl;}
+      const {data:revision,error:revisionError}=await client.rpc('atom_revision');
+      // Only acknowledge an isolated photo-only revision. Concurrent business changes still synchronize.
+      if(!revisionError&&Number(db.settings.revision)===previousRevision&&Number(revision)===previousRevision+1)db.settings.revision=Number(revision);
+      notify('Photo du produit mise à jour.');
+    }finally{
+      photoLoading.delete(p.id);b.disabled=false;b.classList.remove('is-loading');b.removeAttribute('aria-busy');updateSyncStatus();setTimeout(applyEvents,0);
+    }
   },
   async 'photo-credits'(){const {data,error}=await client.rpc('atom_photo_credits');if(error)throw error;openModal('Crédits photos',`<div class="form">${data.length?data.map(c=>`<div><strong>${esc(c.product)}</strong><p>${esc(c.author)} · ${esc(c.license)}</p>${/^https:\/\//.test(c.source)?`<a href="${esc(c.source)}" target="_blank" rel="noopener noreferrer">Source de la photo</a>`:''}</div>`).join(''):empty('Aucune photo issue de la recherche Internet.')}</div>`);},
   'pos-more'(){posLimit+=48;$('#pos-products').innerHTML=posProducts();},
@@ -2340,7 +2362,7 @@ function updateSyncStatus() {
 }
 
 function hasOpenDraft() {
-  return modal.open || busy || imageJob.running || !!document.querySelector(".report-filters [data-draft]") || !!document.activeElement?.closest('input,textarea,select,form') || [...document.forms].some(f => dirtyForms.has(f));
+  return modal.open || busy || imageJob.running || photoLoading.size>0 || !!document.querySelector(".report-filters [data-draft]") || !!document.activeElement?.closest('input,textarea,select,form') || [...document.forms].some(f => dirtyForms.has(f));
 }
 async function applyEvents() {
   updateSyncStatus();

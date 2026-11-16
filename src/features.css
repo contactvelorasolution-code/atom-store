@@ -114,3 +114,12 @@ html[data-theme=dark] .brand-logo-slot:not(:has(.brand-logo-dark)) img { filter:
 .photo-form-tools .btn { font-size:12px; }
 @media(max-width:760px) { .photo-refresh { min-height:44px; width:44px; } }
 @media screen { html[data-theme=dark] .photo-refresh { background:#253420; color:#d5e6c8; border-color:#53694a; } html[data-theme=dark] .image-progress-track { background:#34432c; } }
+
+/* Photo action occupies its own row and never overlaps stock badges. */
+.product-photo-card { display:flex; flex-direction:column; align-items:stretch; }
+.product-photo-card>.product { flex:1; }
+.product-photo-card>.photo-refresh { position:static; align-self:flex-end; margin:6px 4px 0; flex-shrink:0; box-shadow:none; }
+.photo-refresh.is-loading { cursor:progress; }
+.photo-refresh.is-loading svg { animation:product-photo-spin 1s linear infinite; }
+@keyframes product-photo-spin { to { transform:rotate(360deg); } }
+@media(prefers-reduced-motion:reduce) { .photo-refresh.is-loading svg { animation:none; opacity:.55; } }
