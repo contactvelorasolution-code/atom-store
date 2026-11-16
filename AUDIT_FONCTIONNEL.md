@@ -177,3 +177,6 @@ Limites restantes : nettoyage des photos orphelines, sauvegarde/restauration du 
 - Traitement groupé des produits actifs sans photo, séquentiel, pourcentage calculé sur les produits traités, compteurs succès/échec, détails des erreurs, arrêt après la requête en cours. Les photos déjà présentes sont préservées. Les produits archivés sont exclus.
 - Source, auteur et licence conservés en base ; bouton « Crédits photos » accessible aux comptes connectés.
 - Aucun traitement de remplissage lancé avec des données fictives. La disponibilité réseau et la couverture Commons limitent les résultats.
+
+### Mise à jour Bing
+Bing remplace Commons comme moteur ; traduction locale du vocabulaire informatique, références conservées, miniature provenant uniquement de th.bing.com ou tseN.mm.bing.net, téléchargements raster bornés et sans redirections. Aucun téléchargement d’URL arbitraire fourni par le client. Source/auteur/licence renseignée comme définie par le site source. Recherche groupée et pourcentage inchangés. Observation réelle : les deux requêtes publiques de contrôle ont renvoyé HTTP 200 avec « aucun résultat » et sans métadonnées image ; la disponibilité automatique n’est donc pas confirmée. Le bouton Ouvrir Bing et l’upload manuel restent utilisables. Aucun résultat ou succès fictif n’est affiché.

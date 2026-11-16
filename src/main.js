@@ -12,6 +12,7 @@ import "./dark-audit.css";
 import "./auth.css";
 import "./filters.css";
 import "./pos.css";
+import {englishImageKeywords} from "./image-keywords.js";
 
 const paths = {
   moon: "M20 14a8 8 0 0 1-10-10A9 9 0 1 0 20 14Z",
@@ -997,8 +998,8 @@ async function imageApi(body) {
 }
 async function findProductPhoto(product) {
  if(!admin())throw new Error('Administrateur requis.');
- const {candidates}=await imageApi({name:product.name,category:product.category,sku:product.sku});
- if(!candidates?.length)throw new Error('Aucune photo réelle suffisamment précise. Ajoutez une photo manuellement.');
+ const {candidates,message}=await imageApi({name:product.name,category:product.category,sku:product.sku});
+ if(!candidates?.length)throw new Error(message||'Bing ne propose aucune photo suffisamment précise. Utilisez Ouvrir Bing ou importez une photo.');
  const {whiteProductPhoto}=await import('./product-images.js');
  for(const candidate of candidates){
   try{
@@ -1141,7 +1142,7 @@ function productForm(id) {
     id ? "Modifier le produit" : "Nouveau produit",
     form(
       "product-form",
-      `<input type="hidden" name="id" value="${esc(id || "")}"><input type="hidden" name="version" value="${p.version || 1}"><input type="hidden" name="photo" value="${esc(p.photo)}">${field("Nom du produit", "name", p.name, "text", 'required maxlength="200"')}<div class="form-row">${field("Référence / code-barres", "sku", p.sku, "text", 'maxlength="100"')}${field("Catégorie", "category", p.category, "text", 'list="categories" maxlength="100"')}</div><datalist id="categories">${[...new Set(db.products.map((x) => x.category).filter(Boolean))].map((c) => `<option value="${esc(c)}"></option>`).join("")}</datalist><div class="form-row">${field("Coût d’achat / moyen (Ar)", "buy", p.buy, "number", 'min="0" max="999999999" step="0.01" required')}${field("Prix de vente (Ar)", "sell", p.sell, "number", 'min="0" max="999999999" step="0.01" required')}</div><div class="form-row">${field("Emplacement", "location", p.location)}${field("Seuil d’alerte", "minimum", p.minimum, "number", 'min="0" max="100000000" step="1" required')}</div>${field("N° série (facultatif)", "serial", p.serial)}<label>Photo<input name="image" type="file" accept="image/jpeg,image/png,image/webp"></label><div class="photo-form-tools">${action("search-form-photo","Rechercher une photo réelle","search")}</div><div id="product-photo-preview" class="product-photo-preview"></div>${!p.photo?'<label class="check"><input type="checkbox" name="auto_photo" checked>Rechercher automatiquement une photo si aucun fichier n’est choisi</label>':""}${p.photo ? '<label class="check"><input type="checkbox" name="remove_photo">Retirer la photo actuelle</label>' : ""}`,
+      `<input type="hidden" name="id" value="${esc(id || "")}"><input type="hidden" name="version" value="${p.version || 1}"><input type="hidden" name="photo" value="${esc(p.photo)}">${field("Nom du produit", "name", p.name, "text", 'required maxlength="200"')}<div class="form-row">${field("Référence / code-barres", "sku", p.sku, "text", 'maxlength="100"')}${field("Catégorie", "category", p.category, "text", 'list="categories" maxlength="100"')}</div><datalist id="categories">${[...new Set(db.products.map((x) => x.category).filter(Boolean))].map((c) => `<option value="${esc(c)}"></option>`).join("")}</datalist><div class="form-row">${field("Coût d’achat / moyen (Ar)", "buy", p.buy, "number", 'min="0" max="999999999" step="0.01" required')}${field("Prix de vente (Ar)", "sell", p.sell, "number", 'min="0" max="999999999" step="0.01" required')}</div><div class="form-row">${field("Emplacement", "location", p.location)}${field("Seuil d’alerte", "minimum", p.minimum, "number", 'min="0" max="100000000" step="1" required')}</div>${field("N° série (facultatif)", "serial", p.serial)}<label>Photo<input name="image" type="file" accept="image/jpeg,image/png,image/webp"></label><div class="photo-form-tools">${action("search-form-photo","Rechercher via Bing","search")}${action("open-form-bing","Ouvrir Bing Images","arrow")}</div><div id="product-photo-preview" class="product-photo-preview"></div>${!p.photo?'<label class="check"><input type="checkbox" name="auto_photo" checked>Rechercher automatiquement une photo si aucun fichier n’est choisi</label>':""}${p.photo ? '<label class="check"><input type="checkbox" name="remove_photo">Retirer la photo actuelle</label>' : ""}`,
     ),
   );
 }
@@ -1611,6 +1612,7 @@ async function resizePhoto(file) {
   return c.toDataURL("image/jpeg", 0.72);
 }
 const clickActions = {
+  'open-form-bing'(){const f=$('#product-form');if(!f)return;const q=englishImageKeywords(f.elements.name.value,f.elements.category.value);if(q.length<3)throw new Error('Indiquez un nom de produit.');window.open('https://www.bing.com/images/search?q='+encodeURIComponent(q+' product white background'),'_blank','noopener,noreferrer');},
   'fill-product-photos':()=>fillMissingPhotos(),
   'stop-product-photos'(){imageJob.stop=true;updateImageProgress();},
   'search-form-photo':()=>searchFormPhoto(),
@@ -1618,7 +1620,7 @@ const clickActions = {
     if(!admin()||imageJob.running)return;const p=getP(b.dataset.id);if(!p)return;
     setBusy(true);try{await storeFoundPhoto({...p},p.id);notify('Photo du produit mise à jour.');}finally{setBusy(false);}await refresh();
   },
-  async 'photo-credits'(){const {data,error}=await client.rpc('atom_photo_credits');if(error)throw error;openModal('Crédits photos',`<div class="form">${data.length?data.map(c=>`<div><strong>${esc(c.product)}</strong><p>${esc(c.author)} · ${esc(c.license)}</p>${/^https:\/\/commons\.wikimedia\.org\/wiki\//.test(c.source)?`<a href="${esc(c.source)}" target="_blank" rel="noopener noreferrer">Source de la photo</a>`:''}</div>`).join(''):empty('Aucune photo issue de la recherche Internet.')}</div>`);},
+  async 'photo-credits'(){const {data,error}=await client.rpc('atom_photo_credits');if(error)throw error;openModal('Crédits photos',`<div class="form">${data.length?data.map(c=>`<div><strong>${esc(c.product)}</strong><p>${esc(c.author)} · ${esc(c.license)}</p>${/^https:\/\//.test(c.source)?`<a href="${esc(c.source)}" target="_blank" rel="noopener noreferrer">Source de la photo</a>`:''}</div>`).join(''):empty('Aucune photo issue de la recherche Internet.')}</div>`);},
   'pos-more'(){posLimit+=48;$('#pos-products').innerHTML=posProducts();},
   'pos-category'(b){posCategory=b.dataset.category;posLimit=48;$('#view').innerHTML=posView();},
   'pos-add'(b){const p=getP(b.dataset.id),line=cart.find(i=>i.id===p?.id);if(!p||!p.active||(line?.qty||0)+1>p.qty-p.reserved)throw new Error('Stock insuffisant.');if(line)line.qty++;else {if(cart.length>=100)throw new Error('100 références maximum par vente.');cart.push({id:p.id,qty:1,expected_price:p.sell});}updatePos();},

@@ -178,3 +178,6 @@ Appliquer `supabase/UPDATE_POS_DELIVERIES.sql` après les migrations précédent
 
 ### Recherche de photos
 Appliquer `UPDATE_PRODUCT_IMAGES.sql` et déployer `supabase/functions/product-image` avec la vérification d’identité intégrée (config.toml). Aucune clé de moteur payant requise : Wikimedia Commons. Dans Produits, l’admin peut lancer « Compléter les photos manquantes » et suivre le pourcentage ; les images sans correspondance assez précise ou fond blanc restent inchangées. Les fichiers sont stockés dans le bucket privé product-photos. Conserver les crédits lors des exports/publications des images.
+
+### Source Bing Images
+La recherche utilise désormais Bing Images avec traduction lexicale français → anglais, marques et références conservées. Appliquer `UPDATE_BING_IMAGES.sql` et redéployer `product-image`, en incluant sa dépendance `src/image-keywords.js`. Aucun navigateur Microsoft Edge n’est requis. Les photos sont récupérées depuis les miniatures Bing, et leur fond blanc reste contrôlé. Le HTML public de Bing peut ne pas fournir de résultats au serveur ; l’interface propose alors « Ouvrir Bing Images » et l’upload manuel. Ce n’est pas une API Bing contractuelle : ne pas garantir sa disponibilité. La licence des résultats Bing doit être vérifiée auprès de la source ; le moteur ne fournit pas une licence de réutilisation générale.
