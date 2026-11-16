@@ -225,6 +225,7 @@ const form = (name, body, submit = "Enregistrer") =>
 const disabledBefore = new WeakMap();
 function setBusy(value) {
   busy = value;
+  document.body.dataset.busy=String(value);
   document.querySelectorAll("button").forEach((b) => {
     if (value) {
       disabledBefore.set(b, b.disabled);
@@ -1130,14 +1131,20 @@ function capturePosCustomer(f) { for(const key of Object.keys(posCustomer))if(f.
 function posCart() {
  return `<div class="pos-cart-head"><h2>Panier client <span>${cart.reduce((s,i)=>s+i.qty,0)}</span></h2>${action('pos-clear','Vider','close','','soft')}${action('pos-toggle','','close','aria-label="Fermer le panier"','icon pos-close')}</div>${posCustomerFields()}<div class="pos-cart-lines">${cart.map(i=>{const p=getP(i.id);return `<article class="pos-cart-line"><div><strong>${esc(p?.name||'Produit indisponible')}</strong><small>${money(i.expected_price)} / unité</small></div>${action('pos-remove','','close',`data-id="${esc(i.id)}" aria-label="Retirer ${esc(p?.name)}"`,'icon')}<div class="pos-quantity">${action('pos-qty','−','',`data-id="${esc(i.id)}" data-step="-1" aria-label="Diminuer la quantité de ${esc(p?.name)}"`)}<input type="number" min="1" max="${p?p.qty-p.reserved:0}" step="1" value="${i.qty}" data-pos-qty="${esc(i.id)}" aria-label="Quantité ${esc(p?.name)}">${action('pos-qty','+','',`data-id="${esc(i.id)}" data-step="1" aria-label="Augmenter la quantité de ${esc(p?.name)}"`)}</div><b>${money(Math.round(i.expected_price*100)*i.qty/100)}</b></article>`;}).join('')||empty('Sélectionnez des produits.','orders')}</div><div class="pos-cart-bottom"><div><span>Sous-total</span><strong>${money(cartSubtotal())}</strong></div>${action('pos-checkout','Encaisser','wallet',cart.length?'':'disabled','primary')}</div>`;
 }
+function posMobileButton() {
+ return posCartOpen
+  ? action('pos-checkout',`Encaisser · ${money(cartSubtotal())}`,'wallet',cart.length?'':'disabled','primary pos-mobile-cart')
+  : action('pos-toggle',`Panier · ${money(cartSubtotal())}`,'orders','aria-controls="pos-cart" aria-expanded="false"','primary pos-mobile-cart');
+}
+function updateMobileCartButton() { const b=$('.pos-mobile-cart');if(b)b.outerHTML=posMobileButton(); }
 function posView() {
  const categories=[...new Set(activeProducts().map(p=>p.category).filter(Boolean))].sort();
- return `<div class="pos-page ${posCartOpen?'pos-cart-open':''}"><section class="pos-catalog"><div class="toolbar"><div class="search">${ic('search')}<input id="pos-search" type="search" value="${esc(posQuery)}" placeholder="Produit, référence, série…" aria-label="Rechercher un produit à vendre"></div></div><div class="filter-chips pos-categories">${['',...categories].map(c=>action('pos-category',c||'Tous les produits','',`data-category="${esc(c)}" aria-pressed="${posCategory===c}"`,posCategory===c?'active':'')).join('')}</div><div id="pos-products">${posProducts()}</div></section><aside class="pos-cart" id="pos-cart" aria-label="Panier client">${posCart()}</aside>${action('pos-toggle',`Panier · ${money(cartSubtotal())}`,'orders','aria-controls="pos-cart" aria-expanded="'+posCartOpen+'"','primary pos-mobile-cart')}</div>`;
+ return `<div class="pos-page ${posCartOpen?'pos-cart-open':''}"><section class="pos-catalog"><div class="toolbar"><div class="search">${ic('search')}<input id="pos-search" type="search" value="${esc(posQuery)}" placeholder="Produit, référence, série…" aria-label="Rechercher un produit à vendre"></div></div><div class="filter-chips pos-categories">${['',...categories].map(c=>action('pos-category',c||'Tous les produits','',`data-category="${esc(c)}" aria-pressed="${posCategory===c}"`,posCategory===c?'active':'')).join('')}</div><div id="pos-products">${posProducts()}</div></section><aside class="pos-cart" id="pos-cart" aria-label="Panier client">${posCart()}</aside>${posMobileButton()}</div>`;
 }
 function updatePos() {
  if(page!=='pos')return;
  $('#pos-products').innerHTML=posProducts();$('#pos-cart').innerHTML=posCart();
- const b=$('.pos-mobile-cart');if(b)b.innerHTML=ic('orders')+`Panier · ${money(cartSubtotal())}`;
+ updateMobileCartButton();
 }
 function posQuantity(id,qty) {
  const p=getP(id),i=cart.find(i=>i.id===id);if(!i||!p)return;
@@ -1545,7 +1552,7 @@ const clickActions = {
   'pos-remove'(b){cart=cart.filter(i=>i.id!==b.dataset.id);updatePos();$('#pos-cart [data-action=pos-checkout]')?.focus({preventScroll:true});},
   'pos-qty'(b){const i=cart.find(i=>i.id===b.dataset.id);if(i)posQuantity(i.id,i.qty+Number(b.dataset.step));},
   'pos-clear'(){cart=[];posCustomer=newPosCustomer();updatePos();},
-  'pos-toggle'(){posCartOpen=!posCartOpen;$('.pos-page')?.classList.toggle('pos-cart-open',posCartOpen);$('.pos-mobile-cart')?.setAttribute('aria-expanded',String(posCartOpen));if(posCartOpen)$('.pos-close')?.focus();else $('.pos-mobile-cart')?.focus();},
+  'pos-toggle'(){posCartOpen=!posCartOpen;$('.pos-page')?.classList.toggle('pos-cart-open',posCartOpen);updateMobileCartButton();if(posCartOpen)$('.pos-close')?.focus();else $('.pos-mobile-cart')?.focus();},
   'pos-checkout':()=>checkoutForm(),
   'more-products'() { productLimit+=60; $('#products-results').innerHTML=productResults(); $('#products-results .product:nth-child('+Math.max(1,productLimit-59)+')')?.focus({preventScroll:true}); },
   'more-contacts'() { contactLimit+=100; $('#contacts-results').innerHTML=contactResults(db.contacts.filter(c=>`${c.name} ${c.phone}`.toLowerCase().includes(query.toLowerCase()))); },

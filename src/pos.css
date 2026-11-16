@@ -114,3 +114,12 @@
  .pos-cart-bottom>.btn { font-size:13px; }
  .pos-customer :is(input,select) { min-height:44px; }
 }
+
+/* Disabled is not a loading state. */
+button:disabled { cursor:not-allowed; }
+body[data-busy=true] button:disabled { cursor:wait; }
+@media(max-width:900px) {
+ .pos-cart { bottom:calc(140px + env(safe-area-inset-bottom)); }
+ .pos-cart-bottom>[data-action=pos-checkout] { display:none; }
+ .pos-mobile-cart:disabled { cursor:not-allowed; }
+}
