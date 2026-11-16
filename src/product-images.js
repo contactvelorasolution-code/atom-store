@@ -1,6 +1,9 @@
 // Real raster photos only; no generated illustration or invented product image.
 export async function whiteProductPhoto(dataUri) {
- const response=await fetch(dataUri),blob=await response.blob(),bitmap=await createImageBitmap(blob);
+ const match=String(dataUri).match(/^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/);
+ if(!match)throw new Error('Photo reçue dans un format invalide.');
+ const binary=atob(match[2]),bytes=Uint8Array.from(binary,c=>c.charCodeAt(0));
+ const blob=new Blob([bytes],{type:match[1]}),bitmap=await createImageBitmap(blob);
  if(bitmap.width>5000||bitmap.height>5000){bitmap.close();throw new Error('Dimensions de photo excessives.');}
  const scale=Math.min(1,700/Math.max(bitmap.width,bitmap.height)),canvas=document.createElement('canvas');canvas.width=Math.round(bitmap.width*scale);canvas.height=Math.round(bitmap.height*scale);
  const ctx=canvas.getContext('2d',{willReadFrequently:true});ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);bitmap.close();

@@ -1002,14 +1002,17 @@ async function findProductPhoto(product) {
  const {candidates,message}=await imageApi({name:product.name,category:product.category,sku:product.sku,variant:product._variant||0});
  if(!candidates?.length)throw new Error(message||'Bing ne propose aucune photo suffisamment précise. Utilisez Ouvrir Bing ou importez une photo.');
  const {whiteProductPhoto}=await import('./product-images.js');
+ const failures=[];
  for(const candidate of candidates){
+  let stage='Téléchargement Bing';
   try{
    const image=await imageApi({action:'download',url:candidate.url});
+   stage='Traitement de la photo';
    const dataUri=await whiteProductPhoto(image.data_uri);
    return {dataUri,credit:{source:candidate.source,author:candidate.author,license:candidate.license,license_url:candidate.license_url,title:candidate.title,query:candidate.query}};
-  }catch{}
+  }catch(e){failures.push(stage+' : '+errorText(e));}
  }
- throw new Error('Aucune photo correspondante sur fond blanc. Ajoutez une photo manuellement.');
+ throw new Error([...new Set(failures)].join(' · ')||'Aucune photo correspondante sur fond blanc.');
 }
 async function storeFoundPhoto(product,id=null) {
  const uid=session?.user.id,result=await findProductPhoto(product);if(uid!==session?.user.id)throw new Error('Session modifiée.');
