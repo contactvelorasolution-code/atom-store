@@ -12,7 +12,7 @@ import "./dark-audit.css";
 import "./auth.css";
 import "./filters.css";
 import "./pos.css";
-import {englishImageKeywords} from "./image-keywords.js";
+import {englishImageKeywords,productImageQuery} from "./image-keywords.js";
 
 const paths = {
   moon: "M20 14a8 8 0 0 1-10-10A9 9 0 1 0 20 14Z",
@@ -984,6 +984,7 @@ const views = {
     return `<section class="panel" style="max-width:540px"><div class="panel-body form"><h2>${esc(db.me.name)}</h2><p class="muted">${esc(session.user.email)} · ${esc(roles[db.me.role])}</p><form id="password-form" class="form">${field("Mot de passe actuel", "current", "", "password", 'required autocomplete="current-password"')}${field("Nouveau mot de passe", "password", "", "password", 'required minlength="10" autocomplete="new-password"')}${field("Confirmer le nouveau mot de passe", "confirm", "", "password", 'required minlength="10" autocomplete="new-password"')}<div class="modal-error" role="alert"></div><button class="btn primary" type="submit">Changer le mot de passe</button></form>${action("logout", "Se déconnecter", "logout", "", "danger")}</div></section>`;
   },
 };
+const photoVariants=new Map();
 const imageJob={running:false,stop:false,total:0,done:0,success:0,failed:0,current:'',errors:[]};
 function imageProgress() {
  if(!imageJob.total)return '';
@@ -998,7 +999,7 @@ async function imageApi(body) {
 }
 async function findProductPhoto(product) {
  if(!admin())throw new Error('Administrateur requis.');
- const {candidates,message}=await imageApi({name:product.name,category:product.category,sku:product.sku});
+ const {candidates,message}=await imageApi({name:product.name,category:product.category,sku:product.sku,variant:product._variant||0});
  if(!candidates?.length)throw new Error(message||'Bing ne propose aucune photo suffisamment précise. Utilisez Ouvrir Bing ou importez une photo.');
  const {whiteProductPhoto}=await import('./product-images.js');
  for(const candidate of candidates){
@@ -1035,7 +1036,7 @@ async function searchFormPhoto() {
  const product={name:f.elements.name.value.trim(),category:f.elements.category.value,sku:f.elements.sku.value};
  if(product.name.length<3)throw new Error('Indiquez le nom précis du produit.');
  const fingerprint=JSON.stringify(product);setBusy(true);
- try{const found=await storeFoundPhoto(product);if(!f.isConnected)return;
+ try{const found=await storeFoundPhoto({...product,_variant:Number(f.dataset.photoVariant||0)});if(!f.isConnected)return;f.dataset.photoVariant=String(Number(f.dataset.photoVariant||0)+1);
   if(fingerprint!==JSON.stringify({name:f.elements.name.value.trim(),category:f.elements.category.value,sku:f.elements.sku.value}))throw new Error('Le produit a changé pendant la recherche. Relancez-la.');
   f.elements.photo.value=found.path;f.elements.image.value='';if(f.elements.remove_photo)f.elements.remove_photo.checked=false;
   $('#product-photo-preview').innerHTML=`<img src="${found.dataUri}" width="160" height="120" alt="Photo trouvée pour le produit"><span>${esc(found.credit.author)} · ${esc(found.credit.license)}</span>`;
@@ -1612,13 +1613,13 @@ async function resizePhoto(file) {
   return c.toDataURL("image/jpeg", 0.72);
 }
 const clickActions = {
-  'open-form-bing'(){const f=$('#product-form');if(!f)return;const q=englishImageKeywords(f.elements.name.value,f.elements.category.value);if(q.length<3)throw new Error('Indiquez un nom de produit.');window.open('https://www.bing.com/images/search?q='+encodeURIComponent(q+' product white background'),'_blank','noopener,noreferrer');},
+  'open-form-bing'(){const f=$('#product-form');if(!f)return;const q=productImageQuery({name:f.elements.name.value,category:f.elements.category.value},Number(f.dataset.photoVariant||0));if(q.length<3)throw new Error('Indiquez un nom de produit.');window.open('https://www.bing.com/images/search?q='+encodeURIComponent(q+' product white background'),'_blank','noopener,noreferrer');},
   'fill-product-photos':()=>fillMissingPhotos(),
   'stop-product-photos'(){imageJob.stop=true;updateImageProgress();},
   'search-form-photo':()=>searchFormPhoto(),
   async 'auto-product-photo'(b){
     if(!admin()||imageJob.running)return;const p=getP(b.dataset.id);if(!p)return;
-    setBusy(true);try{await storeFoundPhoto({...p},p.id);notify('Photo du produit mise à jour.');}finally{setBusy(false);}await refresh();
+    setBusy(true);try{const variant=(photoVariants.get(p.id)??(p.photo?1:0));await storeFoundPhoto({...p,_variant:variant},p.id);photoVariants.set(p.id,variant+1);notify('Photo du produit mise à jour.');}finally{setBusy(false);}await refresh();
   },
   async 'photo-credits'(){const {data,error}=await client.rpc('atom_photo_credits');if(error)throw error;openModal('Crédits photos',`<div class="form">${data.length?data.map(c=>`<div><strong>${esc(c.product)}</strong><p>${esc(c.author)} · ${esc(c.license)}</p>${/^https:\/\//.test(c.source)?`<a href="${esc(c.source)}" target="_blank" rel="noopener noreferrer">Source de la photo</a>`:''}</div>`).join(''):empty('Aucune photo issue de la recherche Internet.')}</div>`);},
   'pos-more'(){posLimit+=48;$('#pos-products').innerHTML=posProducts();},

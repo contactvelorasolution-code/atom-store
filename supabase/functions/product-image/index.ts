@@ -1,5 +1,5 @@
 import {createClient} from 'npm:@supabase/supabase-js@2.119.0';
-import {englishImageKeywords} from '../../../src/image-keywords.js';
+import {englishImageKeywords,productImageQuery} from '../../../src/image-keywords.js';
 const bingImageHost=(host:string)=>host==='th.bing.com'||/^tse[0-9]\.mm\.bing\.net$/.test(host);
 const origins=new Set(['https://atom-store-pi.vercel.app','https://atom-store-contactvelorasolution-3816.vercel.app']);
 const plain=(v:unknown)=>String(v||'').replace(/<[^>]*>/g,' ').replace(/&[^;]+;/g,' ').replace(/\s+/g,' ').trim().slice(0,600);
@@ -21,27 +21,17 @@ Deno.serve(async req=>{
   const r=await fetch(u,{redirect:'error',signal:AbortSignal.timeout(15000),headers:{'User-Agent':'ATOMStoreProductImages/1.0 (contact.velorasolution@gmail.com)'}});const mime=r.headers.get('content-type')?.split(';')[0];
   if(!r.ok||!['image/jpeg','image/png','image/webp'].includes(mime||'')||Number(r.headers.get('content-length')||0)>2097152)return reply(422,{error:'Photo non exploitable.'});
   const reader=r.body!.getReader(),chunks:Uint8Array[]=[];let size=0;while(true){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>2097152){await reader.cancel();return reply(422,{error:'Photo trop volumineuse.'});}chunks.push(value);}
+  if(size<4000)return reply(422,{error:'Aucune photo exploitable pour cette requête.'});
   const bytes=new Uint8Array(size);let offset=0;for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.length;}let binary='';for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
   return reply(200,{data_uri:`data:${mime};base64,${btoa(binary)}`});
  }
- const name=plain(b.name).slice(0,200),category=plain(b.category).slice(0,100),sku=plain(b.sku).slice(0,100);if(name.length<3)return reply(400,{error:'Indiquez le nom précis du produit.'});
- const query=englishImageKeywords(name,category),terms=words(query).filter(t=>t.length>1&&!['with','for','the','and'].includes(t)),models=terms.filter(t=>/[a-z]/.test(t)&&/[0-9]/.test(t));
- const u=new URL('https://www.bing.com/images/search');u.search=new URLSearchParams({q:query+' product white background',setlang:'en',mkt:'en-US',adlt:'strict'}).toString();
- const r=await fetch(u,{signal:AbortSignal.timeout(18000)});if(!r.ok)return reply(503,{error:'Bing Images est indisponible. Utilisez le bouton Ouvrir Bing ou ajoutez une photo.'});
- const html=await r.text();if(/verify you are human|unusual traffic|captcha|automated requests/i.test(html))return reply(503,{error:'Bing demande une vérification humaine. Utilisez Ouvrir Bing et importez la photo choisie.'});
- const decode=(v:string)=>v.replace(/&quot;/g,'"').replace(/&#39;|&apos;/g,"'").replace(/&amp;/g,'&').replace(/&#(\d+);/g,(_,n)=>String.fromCharCode(Number(n)));
- const candidates=[];
- for(const match of html.matchAll(/\bm="([^"]+)"/g)){
-  let item;try{item=JSON.parse(decode(match[1]));}catch{continue;}
-  const title=plain(item.t||item.desc||item.caption),text=words(title).join(' '),source=String(item.purl||'');
-  if(!source.startsWith('https://')||/bing\.com\/images\/create|designer\.microsoft/i.test(source)||/diagram|drawing|rendering|screenshot|illustration|logo|icon|schematic|ai generated/i.test(title))continue;
-  if(models.some(t=>!text.includes(t)))continue;
-  const ratio=terms.filter(t=>text.split(' ').includes(t)).length/Math.max(1,terms.length);if(ratio<.65)continue;
-  const url=String(item.turl||'');let thumb;try{thumb=new URL(url);}catch{continue;}
-  if(thumb.protocol!=='https:'||!bingImageHost(thumb.hostname))continue;
-  candidates.push({url,source,title,license:'Droits définis par le site source',license_url:'',author:plain(new URL(source).hostname),query:[query,englishImageKeywords(category),sku].filter(Boolean).join(' · '),score:ratio});
- }
- if(!candidates.length)return reply(200,{candidates:[],provider:'Bing Images',query,search_url:u.href,message:'Bing ne renvoie actuellement aucune photo exploitable au serveur. Ouvrez Bing pour choisir une photo et importez-la manuellement.'});
- return reply(200,{candidates:candidates.sort((a,b)=>b.score-a.score).slice(0,4),provider:'Bing Images',query,search_url:u.href});
+ const name=plain(b.name).slice(0,200),category=plain(b.category).slice(0,100);if(name.length<3)return reply(400,{error:'Indiquez le nom précis du produit.'});
+ const variant=Number.isInteger(b.variant)?Math.max(0,Math.min(10000,b.variant)):0;
+ const candidates=Array.from({length:4},(_,i)=>{
+  const query=productImageQuery({name,category,sku:plain(b.sku).slice(0,100)},variant+i),url=new URL('https://tse1.mm.bing.net/th');
+  url.search=new URLSearchParams({q:query,w:'800',h:'600',c:'7',rs:'1',p:'0',pid:'1.7',mkt:'en-US',adlt:'strict'}).toString();
+  return {url:url.href,source:'https://www.bing.com/images/search?q='+encodeURIComponent(query),title:query,license:'Droits définis par le site source',license_url:'',author:'Bing Images · résultat par requête',query,variant:variant+i};
+ });
+ return reply(200,{candidates,provider:'Bing Images query thumbnail',query:candidates[0].query});
  }catch(e){return reply(400,{error:e instanceof Error?e.message:'Recherche impossible.'});}
 });
