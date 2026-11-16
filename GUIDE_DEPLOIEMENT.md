@@ -169,3 +169,6 @@ Pour les sauvegardes : conserver également les fichiers du bucket, car l’expo
 
 ### Paramètres de facturation
 Sur une installation existante, appliquer `supabase/UPDATE_DOCUMENTS.sql` après les mises à jour précédentes. Le stockage privé `product-photos` reçoit aussi les logos ; les anciens objets sont conservés pour les factures historiques. Les nouvelles ventes figent l’identité et les conditions commerciales. Les factures anciennes ne reçoivent pas rétroactivement les nouveaux textes. Les champs sont du texte brut, jamais du HTML.
+
+### Identité et solde courant
+Appliquer dans l’ordre `UPDATE_BRANDING.sql`, `UPDATE_BRANDING_RLS.sql`, puis `UPDATE_CASH_OPENING.sql` sur une installation existante. **La dernière migration initialise une ouverture de caisse à zéro à sa date d’exécution ; ne pas la réappliquer pour rejouer une remise à zéro.** Les historiques et profits restent indépendants du solde courant. Le bucket public `brand-assets` est réservé aux logos destinés au login ; les produits restent privés. Le traitement de fond uni est optionnel, chargé à la demande, et ne remplace pas un détourage manuel pour une image complexe.

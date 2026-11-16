@@ -75,3 +75,28 @@
   .login-box .brand { padding-right: 0; }
   .login-main { padding-top: 72px; }
 }
+/* Stable spacing and reserved media dimensions. */
+#finance-results>.kpis { margin-bottom: 24px; }
+#finance-results>.panel { margin-bottom: 24px; }
+.brand-identity { display: inline-flex; align-items: center; justify-content: center; gap: 12px; min-width: 0; max-width: 100%; }
+.brand-identity .wordmark { display: block; white-space: normal; overflow-wrap: anywhere; text-align: center; text-transform: uppercase; }
+.brand-logo-slot { display: grid; width: 44px; height: 44px; flex-shrink: 0; }
+.brand-logo-slot img { grid-area: 1/1; width: 44px; height: 44px; object-fit: contain; background: transparent; }
+.brand-logo-dark { display: none; }
+html[data-theme=dark] .brand-logo-slot:has(.brand-logo-dark) .brand-logo-light { display: none; }
+html[data-theme=dark] .brand-logo-dark { display: block; }
+html[data-theme=dark] .brand-logo-slot:not(:has(.brand-logo-dark)) img { filter: drop-shadow(0 0 1px #ffffff90); }
+.product-top img { aspect-ratio: 8/5; object-fit: contain; }
+.product-grid>.product { content-visibility: auto; contain-intrinsic-size: auto 300px; }
+.movement-card,.sales-list>.order-card,.expense-row { content-visibility: auto; contain-intrinsic-size: auto 140px; }
+.auth-signin-group>.auth-brand { min-height: 44px; }
+@media (prefers-reduced-motion:reduce) { *,*::before,*::after { scroll-behavior:auto !important; animation:none !important; transition:none !important; } }
+.cash-summary { margin-bottom:24px; }
+.cash-summary .panel-title { display:flex; gap:16px; justify-content:space-between; flex-wrap:wrap; }
+.cash-modes { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:16px; }
+.cash-modes>div { display:grid; gap:6px; font-size:12px; }
+.cash-modes strong { font-size:15px; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+@media(max-width:760px) { .cash-modes { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+.profit-loading { padding:20px; }
+.profit-loading-totals { min-height:95px; margin-bottom:20px; border-radius:10px; background:#71815f0c; }
+.profit-loading .profit-visual-grid>div { min-height:425px; border-radius:20px; border:1px solid #71815f20; background:#71815f08; }
