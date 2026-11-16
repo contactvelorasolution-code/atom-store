@@ -262,6 +262,10 @@ const client = configured
   : null;
 function loadPending() {
   try {
+    const savedPage=sessionStorage.getItem('atom-active-page-'+session.user.id);
+    if(navigation.some(n=>n[0]===savedPage))page=savedPage;
+  } catch {}
+  try {
     pending = JSON.parse(sessionStorage.getItem(pendingKey()) || "null");
   } catch {
     pending = null;
@@ -411,6 +415,7 @@ async function refresh(show = true) {
     orderCache.clear();
     if (page === "orders") await loadSales(false);
     if (page === "deliveries") await loadDeliveries(false);
+    if (page === "finance") await reportLoad();
     if (["dashboard","profits"].includes(page) && admin()) await loadProfit(false);
     syncError = false;
     lastSync = new Date().toLocaleTimeString("fr-FR", {
@@ -542,6 +547,7 @@ function render() {
   const previousScroll = $(".workspace")?.scrollTop || 0;
   if (!db) return;
   if (!navigation.some(n => n[0] === page && navAllowed(n))) page = "dashboard";
+  try { sessionStorage.setItem('atom-active-page-'+session.user.id,page); } catch {}
   const title = navigation.find((n) => n[0] === page)?.[1] || "ATOM Store";
   document.title = `${title} · ${brandName()}`;
   updateBrandMetadata();
