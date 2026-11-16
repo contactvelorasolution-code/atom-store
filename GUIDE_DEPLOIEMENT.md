@@ -175,3 +175,6 @@ Appliquer dans l’ordre `UPDATE_BRANDING.sql`, `UPDATE_BRANDING_RLS.sql`, puis 
 
 ### Point de vente / Livraisons
 Appliquer `supabase/UPDATE_POS_DELIVERIES.sql` après les migrations précédentes. Cette migration ajoute distribution, timing de paiement et horaire de livraison, sans réécrire les montants historiques. Les confirmations de livraison peuvent inclure un paiement atomique. Les heures saisies sont interprétées dans le fuseau Madagascar (+03:00).
+
+### Recherche de photos
+Appliquer `UPDATE_PRODUCT_IMAGES.sql` et déployer `supabase/functions/product-image` avec la vérification d’identité intégrée (config.toml). Aucune clé de moteur payant requise : Wikimedia Commons. Dans Produits, l’admin peut lancer « Compléter les photos manquantes » et suivre le pourcentage ; les images sans correspondance assez précise ou fond blanc restent inchangées. Les fichiers sont stockés dans le bucket privé product-photos. Conserver les crédits lors des exports/publications des images.

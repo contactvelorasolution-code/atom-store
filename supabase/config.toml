@@ -5,3 +5,7 @@ verify_jwt = false
 [functions.events]
 # Auth.getUser + active account RPC authenticate every connection and change.
 verify_jwt = false
+
+[functions.product-image]
+# Auth.getUser and the active administrator RPC protect both search and download.
+verify_jwt = false

@@ -100,3 +100,17 @@ html[data-theme=dark] .brand-logo-slot:not(:has(.brand-logo-dark)) img { filter:
 .profit-loading { padding:20px; }
 .profit-loading-totals { min-height:95px; margin-bottom:20px; border-radius:10px; background:#71815f0c; }
 .profit-loading .profit-visual-grid>div { min-height:425px; border-radius:20px; border:1px solid #71815f20; background:#71815f08; }
+.product-photo-card { position:relative; min-width:0; display:flex; }
+.product-photo-card>.product { width:100%; }
+.photo-refresh { position:absolute; right:8px; top:8px; width:34px; min-height:34px; padding:7px; border-radius:50%; background:#fff; color:#334729; border:1px solid #d5decf; box-shadow:0 2px 8px #0001; }
+.photo-refresh svg { width:16px; height:16px; }
+.image-progress { padding:20px; margin-bottom:20px; }
+.image-progress>div:first-child { display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap; font-size:13px; }
+.image-progress-track { height:12px; border-radius:12px; background:#eaf0e3; margin-top:14px; overflow:hidden; }
+.image-progress-track>span { display:block; height:100%; background:#b6d985; border-radius:inherit; transition:width .2s ease; }
+.image-progress p,.image-progress details { font-size:12px; line-height:1.6; }
+.product-photo-preview { display:grid; gap:8px; font-size:11px; }
+.product-photo-preview img { object-fit:contain; background:#fff; border:1px solid #dce4d5; border-radius:10px; }
+.photo-form-tools .btn { font-size:12px; }
+@media(max-width:760px) { .photo-refresh { min-height:44px; width:44px; } }
+@media screen { html[data-theme=dark] .photo-refresh { background:#253420; color:#d5e6c8; border-color:#53694a; } html[data-theme=dark] .image-progress-track { background:#34432c; } }

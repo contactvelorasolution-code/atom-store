@@ -168,3 +168,12 @@ Limites restantes : nettoyage des photos orphelines, sauvegarde/restauration du 
 - À récupérer = produits remis en boutique immédiatement, facture A5 lancée après enregistrement ; le navigateur garde sa boîte de dialogue d’impression/PDF.
 - Les anciennes commandes réservées sont incluses dans les livraisons ; les anciennes ventes livrées ne sont pas reclassées sans preuve de leur mode de distribution.
 - Compilation uniquement et vérification SQL en lecture ; aucune vente ou livraison fictive créée.
+
+## Recherche de photos produits
+- Fonction Edge `product-image` : authentification Auth.getUser, autorisation admin active, CORS limité, recherche Wikimedia Commons, téléchargement limité à upload.wikimedia.org, raster JPEG/PNG/WebP, limites de taille et délais. Aucun prix, stock ni donnée client envoyé au moteur ; nom/catégorie/référence uniquement.
+- Correspondance lexicale stricte et modèle alphanumérique requis lorsqu’il est présent ; exclusion par mots clés des logos, schémas, captures et illustrations. C’est une heuristique, pas une reconnaissance visuelle garantissant le modèle exact. Les catégories/références servent au contexte et au classement.
+- Photos avec bord blanc ou transparence uniquement ; normalisation sur canevas blanc 800×600. Les photos inadéquates sont refusées ; aucun fond artificiel généré.
+- Icône admin par produit, recherche dans la fiche, recherche automatique optionnelle à la création si aucun upload manuel, upload manuel conservé.
+- Traitement groupé des produits actifs sans photo, séquentiel, pourcentage calculé sur les produits traités, compteurs succès/échec, détails des erreurs, arrêt après la requête en cours. Les photos déjà présentes sont préservées. Les produits archivés sont exclus.
+- Source, auteur et licence conservés en base ; bouton « Crédits photos » accessible aux comptes connectés.
+- Aucun traitement de remplissage lancé avec des données fictives. La disponibilité réseau et la couverture Commons limitent les résultats.
