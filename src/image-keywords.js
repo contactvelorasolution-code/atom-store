@@ -21,6 +21,6 @@ export function productImageQuery(product,variant=0) {
  const kind=kinds.find(([re])=>re.test(hay));
  let type=kind?kind[1][Math.abs(variant)%kind[1].length]:(types.find(([re])=>re.test(hay))?.[1]||category);
  const quals=[[/sans.?fil|wireless|bluetooth/,'wireless'],[/filaire|wired/,'wired'],[/m[eé]cani|mechanical/,'mechanical'],[/type.?c|usb.?c/,'USB-C'],[/hdmi/,'HDMI'],[/vga/,'VGA'],[/rj45|ethernet/,'RJ45'],[/nvme/,'NVMe'],[/sata/,'SATA'],[/rgb/,'RGB']].filter(([re])=>re.test(hay)).map(([,v])=>v).filter(v=>!`${name} ${type}`.toLowerCase().includes(v.toLowerCase()));
- const suffix=[' product photo white background',' product image',' front view white background',' original product photo'][Math.abs(variant)%4];
+ const views=[' product photo white background',' front view white background',' side view white background',' rear view white background',' top view white background',' original product photo',' isolated product image',' product studio photo',' product angled view',' product front side photo',' product close up white background',' product catalog photo'];const suffix=views[Math.abs(variant)%views.length];
  return `${name} ${quals.join(' ')} ${type||''}${suffix}`.replace(/\s+/g,' ').trim().slice(0,450);
 }

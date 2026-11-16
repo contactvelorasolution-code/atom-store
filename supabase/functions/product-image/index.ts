@@ -27,7 +27,7 @@ Deno.serve(async req=>{
  }
  const name=plain(b.name).slice(0,200),category=plain(b.category).slice(0,100);if(name.length<3)return reply(400,{error:'Indiquez le nom précis du produit.'});
  const variant=Number.isInteger(b.variant)?Math.max(0,Math.min(10000,b.variant)):0;
- const candidates=Array.from({length:4},(_,i)=>{
+ const candidates=Array.from({length:8},(_,i)=>{
   const query=productImageQuery({name,category,sku:plain(b.sku).slice(0,100)},variant+i),url=new URL('https://tse1.mm.bing.net/th');
   url.search=new URLSearchParams({q:query,w:'800',h:'600',c:'7',rs:'1',p:'0',pid:'1.7',mkt:'en-US',adlt:'strict'}).toString();
   return {url:url.href,source:'https://www.bing.com/images/search?q='+encodeURIComponent(query),title:query,license:'Droits définis par le site source',license_url:'',author:'Bing Images · résultat par requête',query,variant:variant+i};

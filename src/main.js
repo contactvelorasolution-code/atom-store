@@ -998,22 +998,34 @@ async function imageApi(body) {
  if(error){let message='Recherche de photo indisponible.';try{message=(await error.context.json()).error||message;}catch{}throw new Error(message);}
  if(data?.error)throw new Error(data.error);return data;
 }
+function photoHistoryKey(product) { return 'atom-photo-history-'+session.user.id+'-'+(product.id||[product.name,product.category,product.sku].join('|')); }
+function readPhotoHistory(product) {try{return JSON.parse(sessionStorage.getItem(photoHistoryKey(product))||'{"next":0,"seen":[]}');}catch{return {next:0,seen:[]};}}
 async function findProductPhoto(product) {
  if(!admin())throw new Error('Administrateur requis.');
- const {candidates,message}=await imageApi({name:product.name,category:product.category,sku:product.sku,variant:product._variant||0});
- if(!candidates?.length)throw new Error(message||'Bing ne propose aucune photo suffisamment précise. Utilisez Ouvrir Bing ou importez une photo.');
- const {whiteProductPhoto}=await import('./product-images.js');
- const failures=[];
+ const history=readPhotoHistory(product),start=Math.max(Number(history.next)||0,product._variant||0);
+ const {candidates,message}=await imageApi({name:product.name,category:product.category,sku:product.sku,variant:start});
+ if(!candidates?.length)throw new Error(message||'Aucune autre photo disponible.');
+ const {whiteProductPhoto,productPhotoSignature,sameProductPhoto}=await import('./product-images.js');
+ const previous=[...(history.seen||[])];
+ if(product.photo){
+  let source=product.photo_url||product.photo;
+  if(product.photo.startsWith('products/')){const {data,error}=await client.storage.from('product-photos').createSignedUrl(product.photo,3600);if(error)throw error;source=data.signedUrl;}
+  previous.push(await productPhotoSignature(source));
+ }
+ const failures=[];let duplicates=0;
  for(const candidate of candidates){
   let stage='Téléchargement Bing';
   try{
-   const image=await imageApi({action:'download',url:candidate.url});
-   stage='Traitement de la photo';
-   const dataUri=await whiteProductPhoto(image.data_uri);
+   const image=await imageApi({action:'download',url:candidate.url});stage='Traitement de la photo';
+   const dataUri=await whiteProductPhoto(image.data_uri),signature=await productPhotoSignature(dataUri);
+   if(previous.some(p=>sameProductPhoto(p,signature))){duplicates++;continue;}
+   try{sessionStorage.setItem(photoHistoryKey(product),JSON.stringify({next:(candidate.variant??start)+1,seen:[...previous,signature].slice(-40)}));}catch{}
    return {dataUri,credit:{source:candidate.source,author:candidate.author,license:candidate.license,license_url:candidate.license_url,title:candidate.title,query:candidate.query}};
   }catch(e){failures.push(stage+' : '+errorText(e));}
  }
- throw new Error([...new Set(failures)].join(' · ')||'Aucune photo correspondante sur fond blanc.');
+ try{sessionStorage.setItem(photoHistoryKey(product),JSON.stringify({next:start+candidates.length,seen:previous.slice(-40)}));}catch{}
+ if(duplicates)throw new Error('Bing propose les mêmes photos. Aucune autre photo différente trouvée : la photo actuelle est conservée.');
+ throw new Error([...new Set(failures)].join(' · ')||'Aucune autre photo sur fond blanc.');
 }
 async function storeFoundPhoto(product,id=null) {
  const uid=session?.user.id,result=await findProductPhoto(product);if(uid!==session?.user.id)throw new Error('Session modifiée.');
@@ -1040,7 +1052,7 @@ async function searchFormPhoto() {
  const product={name:f.elements.name.value.trim(),category:f.elements.category.value,sku:f.elements.sku.value};
  if(product.name.length<3)throw new Error('Indiquez le nom précis du produit.');
  const fingerprint=JSON.stringify(product);setBusy(true);
- try{const found=await storeFoundPhoto({...product,_variant:Number(f.dataset.photoVariant||0)});if(!f.isConnected)return;f.dataset.photoVariant=String(Number(f.dataset.photoVariant||0)+1);
+ try{const found=await storeFoundPhoto({...product,id:f.elements.id.value||null,photo:f.elements.photo.value,_variant:Number(f.dataset.photoVariant||0)});if(!f.isConnected)return;f.dataset.photoVariant=String(Number(f.dataset.photoVariant||0)+1);
   if(fingerprint!==JSON.stringify({name:f.elements.name.value.trim(),category:f.elements.category.value,sku:f.elements.sku.value}))throw new Error('Le produit a changé pendant la recherche. Relancez-la.');
   f.elements.photo.value=found.path;f.elements.image.value='';if(f.elements.remove_photo)f.elements.remove_photo.checked=false;
   $('#product-photo-preview').innerHTML=`<img src="${found.dataUri}" width="160" height="120" alt="Photo trouvée pour le produit"><span>${esc(found.credit.author)} · ${esc(found.credit.license)}</span>`;

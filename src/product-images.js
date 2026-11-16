@@ -21,3 +21,22 @@ export async function whiteProductPhoto(dataUri) {
  const out=document.createElement('canvas');out.width=800;out.height=600;const draw=out.getContext('2d');draw.fillStyle='#fff';draw.fillRect(0,0,800,600);const size=Math.min(740/w,540/h);draw.drawImage(canvas,(800-w*size)/2,(600-h*size)/2,w*size,h*size);
  return out.toDataURL('image/jpeg',.88);
 }
+
+// A compact visual signature catches the same photo even after JPEG recompression.
+export async function productPhotoSignature(source) {
+ let blob;
+ if(source.startsWith('data:')){
+  const m=source.match(/^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/);if(!m)throw new Error('Photo actuelle illisible.');
+  const raw=atob(m[2]);blob=new Blob([Uint8Array.from(raw,c=>c.charCodeAt(0))],{type:m[1]});
+ }else{const r=await fetch(source);if(!r.ok)throw new Error('Photo actuelle inaccessible.');blob=await r.blob();}
+ const bitmap=await createImageBitmap(blob),c=document.createElement('canvas');c.width=9;c.height=8;
+ const ctx=c.getContext('2d',{willReadFrequently:true});ctx.fillStyle='#fff';ctx.fillRect(0,0,9,8);ctx.drawImage(bitmap,0,0,9,8);bitmap.close();
+ const p=ctx.getImageData(0,0,9,8).data;let hash='',r=0,g=0,b=0;
+ for(let y=0;y<8;y++)for(let x=0;x<8;x++){const a=(y*9+x)*4,z=a+4;hash+=(p[a]*.299+p[a+1]*.587+p[a+2]*.114)>(p[z]*.299+p[z+1]*.587+p[z+2]*.114)?'1':'0';r+=p[a];g+=p[a+1];b+=p[a+2];}
+ return {hash,color:[r/64,g/64,b/64]};
+}
+export function sameProductPhoto(a,b) {
+ if(!a?.hash||!b?.hash)return false;
+ let distance=0;for(let i=0;i<64;i++)if(a.hash[i]!==b.hash[i])distance++;
+ return distance<=5&&a.color.every((v,i)=>Math.abs(v-b.color[i])<18);
+}
