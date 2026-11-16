@@ -58,3 +58,39 @@
  html[data-theme=dark] .pos-cart-bottom { border-color:#415437; }
  html[data-theme=dark] .pos-categories .active { color:#182217; background:#badc8b; }
 }
+/* Compact cards matching the product catalogue and a shorter checkout. */
+.pos-product-grid { grid-template-columns:repeat(auto-fill,minmax(170px,1fr)); gap:12px; }
+.pos-product { padding:10px; gap:7px; border-radius:13px; }
+.pos-product-image { aspect-ratio:auto; height:122px; width:100%; border-radius:9px; }
+.pos-product>strong { font-size:12px; line-height:1.45; }
+.pos-product>small { font-size:10px; }
+.pos-product>b { font-size:13px; }
+.pos-add-label { font-size:10px; padding:7px 4px; }
+.pos-customer { border-bottom:1px solid #dbe2d4; padding-bottom:15px; margin-bottom:14px; gap:10px; flex-shrink:0; }
+.pos-customer-row { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:10px; }
+.pos-customer :is(label,.form-field>label) { font-size:11px; }
+.pos-customer :is(input,select) { font-size:12px; min-height:40px; padding:8px 10px; }
+.pos-shipping-fields { display:grid; gap:10px; }
+.pos-cart { overflow:auto; }
+.pos-cart-lines { overflow:visible; flex:1 0 auto; }
+.pos-cart-bottom { flex-shrink:0; }
+#pos-search,#delivery-filter .search input { font-size:13px; line-height:1.45; }
+#pos-search::placeholder,#delivery-filter .search input::placeholder { font-size:13px; }
+.pos-categories .btn,#delivery-filter :is(select,option,button) { font-size:12px; }
+.pos-payment-client { font-size:12px; color:#65745a; margin:0; }
+.pos-payment-extra { border-top:1px solid #dce3d5; padding-top:12px; }
+.pos-payment-extra>summary { cursor:pointer; font-size:12px; min-height:36px; }
+.pos-payment-extra[open]>summary { margin-bottom:12px; }
+.pos-payment-extra .form-row { margin-bottom:0; }
+@media(max-width:600px) {
+ .pos-product-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+ .pos-product-image { height:105px; }
+ .pos-product { padding:8px; }
+ .pos-customer :is(input,select) { min-height:44px; font-size:13px; }
+ .pos-cart { padding:14px; }
+}
+@media(max-width:340px) { .pos-customer-row { grid-template-columns:minmax(0,1fr); } }
+@media screen {
+ html[data-theme=dark] :is(.pos-customer,.pos-payment-extra) { border-color:#415437; }
+ html[data-theme=dark] .pos-payment-client { color:#b7c8aa; }
+}

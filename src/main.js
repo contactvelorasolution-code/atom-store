@@ -1114,14 +1114,21 @@ function stockForm(id, kind = "receipt") {
   );
 }
 let posQuery='',posCategory='',posLimit=48,posCartOpen=false;
+const newPosCustomer=()=>({client:'',phone:'',distribution:'pickup',address:'',scheduled_at:'',delivery:'0'});
+let posCustomer=newPosCustomer();
 let deliveryData=null,deliveryError='',deliveryRequest=0,deliveryOffset=0,deliveryStatus='reserved',deliveryQuery='';
 const cartSubtotal=()=>cart.reduce((s,i)=>s+Math.round(i.expected_price*100)*i.qty,0)/100;
 function posProducts() {
  const all=activeProducts(),list=all.filter(p=>(!posCategory||p.category===posCategory)&&`${p.name} ${p.sku} ${p.serial}`.toLowerCase().includes(posQuery.toLowerCase()));
  return `<div class="pos-product-grid">${list.slice(0,posLimit).map(p=>{const available=p.qty-p.reserved-(cart.find(i=>i.id===p.id)?.qty||0);return `<button type="button" class="pos-product" data-action="pos-add" data-id="${esc(p.id)}" ${available<=0?'disabled':''} aria-label="Ajouter ${esc(p.name)} au panier"><div class="pos-product-image">${safeImage(p.photo_url||p.photo)?`<img src="${safeImage(p.photo_url||p.photo)}" alt="" width="240" height="180" loading="lazy" decoding="async">`:ic('box')}<span>${Math.max(0,available)} disponible(s)</span></div><strong>${esc(p.name)}</strong><small>${esc(p.category||p.sku||'Produit')}</small><b>${money(p.sell)}</b><span class="pos-add-label">${ic('plus')} Ajouter au panier</span></button>`;}).join('')||empty('Aucun produit ne correspond.','box')}</div>${list.length>posLimit?action('pos-more','Afficher plus','down'):''}`;
 }
+function posCustomerFields() {
+ const c=posCustomer,ship=c.distribution==='delivery';
+ return `<form id="pos-customer-form" class="pos-customer form"><div class="pos-customer-row">${field('Client','client',c.client,'text','maxlength="200" list="basket-clients" autocomplete="name"'+(ship?' required':''))}${field('Téléphone','phone',c.phone,'tel','maxlength="100" autocomplete="tel"'+(ship?' required':''))}</div><datalist id="basket-clients">${db.contacts.filter(c=>c.kind==='client').map(c=>`<option value="${esc(c.name)}"></option>`).join('')}</datalist><label>Distribution<select name="distribution"><option value="pickup" ${!ship?'selected':''}>À récupérer en boutique</option><option value="delivery" ${ship?'selected':''}>À la livraison</option></select></label>${ship?`<div class="pos-shipping-fields">${field('Adresse de livraison','address',c.address,'text','required maxlength="500" autocomplete="street-address"')}${field('Date et heure (Madagascar)','scheduled_at',c.scheduled_at,'datetime-local','required')}${field('Frais de livraison (Ar)','delivery',c.delivery,'number','min="0" max="999999999" step="0.01"')}</div>`:''}</form>`;
+}
+function capturePosCustomer(f) { for(const key of Object.keys(posCustomer))if(f.elements[key])posCustomer[key]=f.elements[key].value; }
 function posCart() {
- return `<div class="pos-cart-head"><h2>Panier client <span>${cart.reduce((s,i)=>s+i.qty,0)}</span></h2>${action('pos-clear','Vider','close','','soft')}${action('pos-toggle','','close','aria-label="Fermer le panier"','icon pos-close')}</div><div class="pos-cart-lines">${cart.map(i=>{const p=getP(i.id);return `<article class="pos-cart-line"><div><strong>${esc(p?.name||'Produit indisponible')}</strong><small>${money(i.expected_price)} / unité</small></div>${action('pos-remove','','close',`data-id="${esc(i.id)}" aria-label="Retirer ${esc(p?.name)}"`,'icon')}<div class="pos-quantity">${action('pos-qty','−','',`data-id="${esc(i.id)}" data-step="-1" aria-label="Diminuer la quantité de ${esc(p?.name)}"`)}<input type="number" min="1" max="${p?p.qty-p.reserved:0}" step="1" value="${i.qty}" data-pos-qty="${esc(i.id)}" aria-label="Quantité ${esc(p?.name)}">${action('pos-qty','+','',`data-id="${esc(i.id)}" data-step="1" aria-label="Augmenter la quantité de ${esc(p?.name)}"`)}</div><b>${money(Math.round(i.expected_price*100)*i.qty/100)}</b></article>`;}).join('')||empty('Sélectionnez des produits.','orders')}</div><div class="pos-cart-bottom"><div><span>Sous-total</span><strong>${money(cartSubtotal())}</strong></div>${action('pos-checkout','Encaisser','wallet',cart.length?'':'disabled','primary')}</div>`;
+ return `<div class="pos-cart-head"><h2>Panier client <span>${cart.reduce((s,i)=>s+i.qty,0)}</span></h2>${action('pos-clear','Vider','close','','soft')}${action('pos-toggle','','close','aria-label="Fermer le panier"','icon pos-close')}</div>${posCustomerFields()}<div class="pos-cart-lines">${cart.map(i=>{const p=getP(i.id);return `<article class="pos-cart-line"><div><strong>${esc(p?.name||'Produit indisponible')}</strong><small>${money(i.expected_price)} / unité</small></div>${action('pos-remove','','close',`data-id="${esc(i.id)}" aria-label="Retirer ${esc(p?.name)}"`,'icon')}<div class="pos-quantity">${action('pos-qty','−','',`data-id="${esc(i.id)}" data-step="-1" aria-label="Diminuer la quantité de ${esc(p?.name)}"`)}<input type="number" min="1" max="${p?p.qty-p.reserved:0}" step="1" value="${i.qty}" data-pos-qty="${esc(i.id)}" aria-label="Quantité ${esc(p?.name)}">${action('pos-qty','+','',`data-id="${esc(i.id)}" data-step="1" aria-label="Augmenter la quantité de ${esc(p?.name)}"`)}</div><b>${money(Math.round(i.expected_price*100)*i.qty/100)}</b></article>`;}).join('')||empty('Sélectionnez des produits.','orders')}</div><div class="pos-cart-bottom"><div><span>Sous-total</span><strong>${money(cartSubtotal())}</strong></div>${action('pos-checkout','Encaisser','wallet',cart.length?'':'disabled','primary')}</div>`;
 }
 function posView() {
  const categories=[...new Set(activeProducts().map(p=>p.category).filter(Boolean))].sort();
@@ -1139,21 +1146,22 @@ function posQuantity(id,qty) {
 }
 function checkoutForm() {
  if(!cart.length)throw new Error('Ajoutez au moins un produit.');
+ const customerForm=$('#pos-customer-form');if(customerForm){capturePosCustomer(customerForm);if(!customerForm.reportValidity())return;}
  for(const i of cart){const p=getP(i.id);if(!p||!p.active||i.qty>p.qty-p.reserved)throw new Error('Stock modifié : vérifiez le panier.');}
- openModal('Encaisser la vente',form('pos-checkout-form',`${field('Nom du client','client','','text','maxlength="200" autocomplete="name" list="pos-clients"')}<datalist id="pos-clients">${db.contacts.filter(c=>c.kind==='client').map(c=>`<option value="${esc(c.name)}"></option>`).join('')}</datalist>${field('Téléphone','phone','','tel','maxlength="100" autocomplete="tel"')}<div class="form-row"><label>Distribution<select name="distribution"><option value="pickup">À récupérer / remis en boutique</option><option value="delivery">À la livraison</option></select></label><label>Encaissement<select name="payment_timing"><option value="now">Maintenant</option><option value="on_delivery">À la livraison</option></select></label></div><div id="pos-shipping" hidden>${field('Adresse de livraison','address','','text','maxlength="500" autocomplete="street-address"')}${field('Date et heure de livraison (Madagascar)','scheduled_at','','datetime-local')}${field('Frais de livraison (Ar)','delivery',0,'number','min="0" max="999999999" step="0.01"')}</div>${admin()?`<div class="form-row">${field('Remise','discount',0,'number','min="0" max="999999999" step="0.01"')}<label>Type de remise<select name="discount_type"><option value="fixed">Montant en Ar</option><option value="percent">Pourcentage (%)</option></select></label></div>`:'<input type="hidden" name="discount" value="0"><input type="hidden" name="discount_type" value="fixed">'}<div id="pos-checkout-totals" class="totals"></div><div class="form-row"><label>Mode de paiement<select name="mode">${options(PAY,'Espèces')}</select></label>${field('Montant reçu maintenant (Ar)','paid',cartSubtotal(),'number','required min="0" max="999999999" step="0.01"')}</div>${field('Référence de paiement','reference','','text','maxlength="200"')}${field('Note','note','','text','maxlength="500"')}`,'Valider la vente'));
+ const ship=posCustomer.distribution==='delivery';
+ openModal('Encaisser',form('pos-checkout-form',`${Object.entries(posCustomer).map(([key,value])=>`<input type="hidden" name="${key}" value="${esc(value)}">`).join('')}<input type="hidden" name="payment_timing" value="now"><p class="pos-payment-client">${esc(posCustomer.client||'Client comptoir')} · ${ship?'À la livraison':'À récupérer en boutique'}</p><div id="pos-checkout-totals" class="totals"></div><label>Mode de paiement<select name="mode">${options(PAY,'Espèces')}${ship?'<option value="on_delivery">À la livraison — encaisser plus tard</option>':''}</select></label>${field('Montant reçu (Ar)','paid',cartSubtotal(),'number','required min="0" max="999999999" step="0.01"')}${admin()?`<details class="pos-payment-extra"><summary>Ajouter une remise</summary><div class="form-row">${field('Remise','discount',0,'number','min="0" max="999999999" step="0.01"')}<label>Type<select name="discount_type"><option value="fixed">Montant en Ar</option><option value="percent">Pourcentage (%)</option></select></label></div></details>`:'<input type="hidden" name="discount" value="0"><input type="hidden" name="discount_type" value="fixed">'}<details class="pos-payment-extra"><summary>Référence ou note</summary>${field('Référence de paiement','reference','','text','maxlength="200"')}${field('Note','note','','text','maxlength="500"')}</details>`,'Valider'));
+
  checkoutTotal(true);
 }
 function checkoutTotal(auto=false) {
  const f=$('#pos-checkout-form');if(!f)return 0;
- const ship=f.elements.distribution.value==='delivery',cod=f.elements.payment_timing.value==='on_delivery';
- $('#pos-shipping').hidden=!ship;
- for(const n of ['address','scheduled_at'])f.elements[n].required=ship;
- f.elements.client.required=ship;f.elements.phone.required=ship;
+ const ship=f.elements.distribution.value==='delivery',cod=f.elements.mode.value==='on_delivery';
+ f.elements.payment_timing.value=cod?'on_delivery':'now';
  if(!ship)f.elements.delivery.value=0;
  let discount=Number(f.elements.discount.value)||0;const subtotal=cartSubtotal();
  if(f.elements.discount_type.value==='percent')discount=Math.round(subtotal*discount)/100;
  const fee=ship?Number(f.elements.delivery.value)||0:0,total=Math.round((subtotal-discount+fee)*100)/100;
- f.elements.paid.readOnly=cod;
+ f.elements.paid.readOnly=cod;f.elements.paid.closest('.form-field').hidden=cod;
  if(cod)f.elements.paid.value=0;else if(auto&&!f.dataset.partial)f.elements.paid.value=Math.max(0,total);
  $('#pos-checkout-totals').innerHTML=`<div><span>Sous-total</span><b>${money(subtotal)}</b></div><div><span>Remise</span><b>− ${money(discount)}</b></div><div><span>Livraison</span><b>${money(fee)}</b></div><div class="grand"><span>Total</span><strong>${money(total)}</strong></div>`;
  return total;
@@ -1536,7 +1544,7 @@ const clickActions = {
   'pos-add'(b){const p=getP(b.dataset.id),line=cart.find(i=>i.id===p?.id);if(!p||!p.active||(line?.qty||0)+1>p.qty-p.reserved)throw new Error('Stock insuffisant.');if(line)line.qty++;else {if(cart.length>=100)throw new Error('100 références maximum par vente.');cart.push({id:p.id,qty:1,expected_price:p.sell});}updatePos();},
   'pos-remove'(b){cart=cart.filter(i=>i.id!==b.dataset.id);updatePos();$('#pos-cart [data-action=pos-checkout]')?.focus({preventScroll:true});},
   'pos-qty'(b){const i=cart.find(i=>i.id===b.dataset.id);if(i)posQuantity(i.id,i.qty+Number(b.dataset.step));},
-  'pos-clear'(){cart=[];updatePos();},
+  'pos-clear'(){cart=[];posCustomer=newPosCustomer();updatePos();},
   'pos-toggle'(){posCartOpen=!posCartOpen;$('.pos-page')?.classList.toggle('pos-cart-open',posCartOpen);$('.pos-mobile-cart')?.setAttribute('aria-expanded',String(posCartOpen));if(posCartOpen)$('.pos-close')?.focus();else $('.pos-mobile-cart')?.focus();},
   'pos-checkout':()=>checkoutForm(),
   'more-products'() { productLimit+=60; $('#products-results').innerHTML=productResults(); $('#products-results .product:nth-child('+Math.max(1,productLimit-59)+')')?.focus({preventScroll:true}); },
@@ -1902,10 +1910,13 @@ const clickActions = {
   },
 };
 const forms = {
+  'pos-customer-form':()=>checkoutForm(),
   async 'delivery-filter'(f){deliveryQuery=f.elements.q.value.trim();deliveryStatus=f.elements.status.value;deliveryOffset=0;await loadDeliveries();},
   async 'pos-checkout-form'(f){
     if(!cart.length)throw new Error('Panier vide.');
+    checkoutTotal();
     const d=Object.fromEntries(new FormData(f));
+    if(d.mode==='on_delivery')d.mode='Espèces';
     for(const i of cart)if(!Number.isInteger(i.qty)||i.qty<1)throw new Error('Quantité invalide.');
     d.items=cart.map(i=>({...i}));d.delivered=d.distribution==='pickup';
     if(d.payment_timing==='on_delivery'){d.distribution='delivery';d.delivered=false;d.paid=0;}
@@ -1913,7 +1924,7 @@ const forms = {
     d.scheduled_at=d.distribution==='delivery'?d.scheduled_at+':00+03:00':null;
     const total=checkoutTotal();if(total<0||Number(d.paid)>total)throw new Error('Montants invalides.');
     await save('sale',d,async result=>{
-      cart=[];posCartOpen=false;
+      cart=[];posCartOpen=false;posCustomer=newPosCustomer();
       if(d.distribution==='delivery'){page='deliveries';deliveryOffset=0;deliveryStatus='reserved';deliveryQuery='';await loadDeliveries(false);render();notify('Commande ajoutée aux livraisons.');}
       else {page='pos';render();notify('Vente enregistrée.');await clickActions.print({dataset:{id:result.id}});}
     });
@@ -2131,6 +2142,7 @@ document.addEventListener("submit", async (e) => {
 });
 document.addEventListener("input", (e) => {
   const t = e.target;
+  if(t.closest('#pos-customer-form'))capturePosCustomer(t.closest('form'));
   if(t.id==='pos-search'){posQuery=t.value;posLimit=48;$('#pos-products').innerHTML=posProducts();}
   if(t.closest('#pos-checkout-form')){if(t.name==='paid')t.closest('form').dataset.partial='1';if(['discount','delivery'].includes(t.name))checkoutTotal(true);}
   if (t.id === "profit-product-search") { profitSearch=t.value; profitExpanded=false; $("#profit-product-results").innerHTML=profitProductRows(); }
@@ -2179,13 +2191,12 @@ document.addEventListener("change", (e) => {
   }
   if(t.id==='profit-product-sort') { profitSort=t.value; $('#profit-product-results').innerHTML=profitProductRows(); }
   if(t.dataset.posQty){try{posQuantity(t.dataset.posQty,Number(t.value));}catch(e){notify(errorText(e),true);updatePos();}}
-  if(t.closest('#pos-checkout-form')){
-    const f=t.closest('form');
-    if(t.name==='payment_timing'&&t.value==='on_delivery')f.elements.distribution.value='delivery';
-    if(t.name==='distribution'&&t.value==='pickup')f.elements.payment_timing.value='now';
-    checkoutTotal(true);
-    if(t.name==='client'){const c=db.contacts.find(c=>c.kind==='client'&&c.name===t.value);if(c){f.elements.phone.value=c.phone||'';f.elements.address.value=c.address||'';}}
+  if(t.closest('#pos-customer-form')){
+    const f=t.closest('form');capturePosCustomer(f);
+    if(t.name==='client'){const c=db.contacts.find(c=>c.kind==='client'&&c.name===t.value);if(c){posCustomer.phone=c.phone||'';posCustomer.address=c.address||'';f.elements.phone.value=posCustomer.phone;if(f.elements.address)f.elements.address.value=posCustomer.address;}}
+    if(t.name==='distribution'){if(posCustomer.distribution==='pickup')posCustomer.delivery='0';updatePos();$('#pos-customer-form select[name=distribution]')?.focus({preventScroll:true});}
   }
+  if(t.closest('#pos-checkout-form'))checkoutTotal(true);
   if (t.id === "stock-filter") {
     filter = t.value;
     $("#products-results").innerHTML = productResults();
@@ -2333,7 +2344,7 @@ function startEvents() {
 document.addEventListener('input', e => {
   if (['report-from','report-to'].includes(e.target.id)) e.target.dataset.draft = '1';
   const f = e.target.closest('form');
-  if (f && !['global-search','login','sales-filter','profit-range'].includes(f.getAttribute('id'))) dirtyForms.add(f);
+  if (f && !['global-search','login','sales-filter','profit-range','pos-customer-form'].includes(f.getAttribute('id'))) dirtyForms.add(f);
 });
 document.addEventListener('focusout', () => setTimeout(applyEvents, 0));
 modal.addEventListener('close', () => setTimeout(applyEvents, 0));
@@ -2375,7 +2386,7 @@ async function start() {
       reportData = null;
       profitData = null; ++profitRequest;
       salesData = null; ++salesRequest; clearTimeout(salesTimer); orderCache.clear();
-      cart = []; deliveryData=null;deliveryError='';++deliveryRequest;posCartOpen=false;posQuery='';posCategory='';
+      cart = []; deliveryData=null;deliveryError='';++deliveryRequest;posCartOpen=false;posQuery='';posCategory='';posCustomer=newPosCustomer();
       page = "dashboard";
       modal.close();
       loginView();
