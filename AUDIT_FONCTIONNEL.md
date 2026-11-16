@@ -158,3 +158,13 @@ Le thème et le login sont désormais harmonisés en gris clair, blanc et vert c
 Les nouvelles photos sont stockées dans le bucket privé product-photos; les anciennes photos base64 sont transférées au prochain chargement administrateur. Les quantités et prix restent inchangés par ce transfert. Les noms d’objets sont stockés en base et les utilisateurs actifs reçoivent des URLs signées. Les sauvegardes doivent comprendre aussi les fichiers Storage. Aucun transfert n’est annoncé comme terminé tant que le navigateur administrateur ne l’a pas exécuté.
 
 Limites restantes : nettoyage des photos orphelines, sauvegarde/restauration du bucket et renouvellement d’un lien signé après une très longue session sans activité. Les nouvelles photos sont limitées par le bucket à 3 Mo et sont normalement réduites à 480 px avant envoi.
+
+## Point de vente et livraisons — 16 novembre 2026
+- Catalogue en cartes avec recherche, filtres catégories, stock disponible, images lazy et affichage progressif (48 cartes).
+- Panier conservé lors de la navigation et de la synchronisation, quantités contrôlées côté client et serveur, maximum 100 références, prix recalculés/validés en base.
+- Encaissement : client/téléphone, remise fixe/% admin, distribution, paiement immédiat/à la livraison, montant reçu et référence. Pas de taxe ajoutée.
+- Livraison : client, téléphone, adresse et date/heure Madagascar obligatoires ; stock réservé lors de la commande. Paiement à la livraison = aucun encaissement anticipé.
+- Page Livraisons : recherche serveur, filtres de statut, pagination 100, détail, facture A5, paiement et confirmation de livraison. Confirmation et encaissement réalisés dans une même mutation idempotente ; paiement complet requis pour une commande « à la livraison ».
+- À récupérer = produits remis en boutique immédiatement, facture A5 lancée après enregistrement ; le navigateur garde sa boîte de dialogue d’impression/PDF.
+- Les anciennes commandes réservées sont incluses dans les livraisons ; les anciennes ventes livrées ne sont pas reclassées sans preuve de leur mode de distribution.
+- Compilation uniquement et vérification SQL en lecture ; aucune vente ou livraison fictive créée.

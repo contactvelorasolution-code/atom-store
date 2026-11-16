@@ -172,3 +172,6 @@ Sur une installation existante, appliquer `supabase/UPDATE_DOCUMENTS.sql` après
 
 ### Identité et solde courant
 Appliquer dans l’ordre `UPDATE_BRANDING.sql`, `UPDATE_BRANDING_RLS.sql`, puis `UPDATE_CASH_OPENING.sql` sur une installation existante. **La dernière migration initialise une ouverture de caisse à zéro à sa date d’exécution ; ne pas la réappliquer pour rejouer une remise à zéro.** Les historiques et profits restent indépendants du solde courant. Le bucket public `brand-assets` est réservé aux logos destinés au login ; les produits restent privés. Le traitement de fond uni est optionnel, chargé à la demande, et ne remplace pas un détourage manuel pour une image complexe.
+
+### Point de vente / Livraisons
+Appliquer `supabase/UPDATE_POS_DELIVERIES.sql` après les migrations précédentes. Cette migration ajoute distribution, timing de paiement et horaire de livraison, sans réécrire les montants historiques. Les confirmations de livraison peuvent inclure un paiement atomique. Les heures saisies sont interprétées dans le fuseau Madagascar (+03:00).
