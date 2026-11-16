@@ -94,3 +94,23 @@
  html[data-theme=dark] :is(.pos-customer,.pos-payment-extra) { border-color:#415437; }
  html[data-theme=dark] .pos-payment-client { color:#b7c8aa; }
 }
+
+.mobile-company { display:none; }
+@media(max-width:760px) {
+ .top .top-title>.desktop-greeting,.top .top-title>h1 { display:none; }
+ .top .top-title>.mobile-company { display:block; font-size:14px; font-weight:550; line-height:1.4; overflow-wrap:anywhere; color:inherit; }
+ .layout { font-size:13px; }
+ .layout .page-heading h2 { font-size:21px; }
+ .layout :is(.panel-title h2,.settings-sections .panel>h2,.section-head h2) { font-size:15px; }
+ .layout :is(.toolbar,.sales-filters,.report-filters,.profit-range,.profit-product-filters,.pos-customer) :is(input,select,button),#pos-search,#delivery-filter .search input { font-size:12px; }
+ #modal .form :is(input,select,textarea) { font-size:14px; }
+ #modal .form :is(label,.form-field>label) { font-size:12px; }
+ #modal .modal-title h2 { font-size:20px; }
+ .auth-signin .form :is(input,select,textarea) { font-size:14px; }
+ .auth-signin h2 { font-size:25px; }
+ .pos-product>strong { font-size:12px; }
+ .pos-cart-head h2 { font-size:15px; }
+ .pos-cart-bottom strong { font-size:17px; }
+ .pos-cart-bottom>.btn { font-size:13px; }
+ .pos-customer :is(input,select) { min-height:44px; }
+}
