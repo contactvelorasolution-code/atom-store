@@ -443,6 +443,7 @@ async function refresh(show = true) {
     orderCache.clear();
     if (page === "orders") await loadSales(false);
     await loadBoard(false);
+    if (page === "cancelled") await loadAudit(false);
     if (page === "finance") await reportLoad();
     if (["dashboard","profits"].includes(page) && admin()) await loadProfit(false);
     syncError = false;
@@ -557,6 +558,7 @@ const navigation = [
   ["online", "Commande en ligne", "orders"],
   ["courier", "Mes livraisons", "box"],
   ["orders", "Ventes", "orders"],
+  ["cancelled", "Commandes annulées", "close"],
   ["movements", "Mouvements", "history"],
   ["contacts", "Contacts", "users"],
   ["finance", "Caisse & rapports", "wallet"],
@@ -568,7 +570,7 @@ function navAllowed(n) {
   if (db?.me.role === "livreur") return ["courier", "account"].includes(n[0]);
   if (n[0] === "courier") return false;
   return (
-    !(["finance", "settings", "profits"].includes(n[0]) && !admin()) &&
+    !(["finance", "settings", "profits", "cancelled"].includes(n[0]) && !admin()) &&
     !(n[0] === "movements" && !stocker())
   );
 }
@@ -578,7 +580,7 @@ function scrollPageTop() {
 }
 let sidebarCollapsed = false, salesMenuOpen = true, promoHidden = false;
 try { sidebarCollapsed = localStorage.getItem("atom-sidebar-collapsed") === "1"; promoHidden = sessionStorage.getItem("atom-promo-hidden") === "1"; } catch {}
-const salesPages = ["orders", "deliveries", "online", "pos"];
+const salesPages = ["orders", "deliveries", "online", "pos", "cancelled"];
 function sidebarHtml() {
   const label = (id) => navigation.find((n) => n[0] === id)?.[1] || id;
   const allowed = (id) => navigation.some((n) => n[0] === id && navAllowed(n));
@@ -586,7 +588,7 @@ function sidebarHtml() {
   const toDeliver = board ? board.orders.filter((o) => o.delivery_status === "to_assign").length : 0;
   const open = salesMenuOpen || salesPages.includes(page);
   const sub = (id, text, count = 0, icon = "orders") => allowed(id) ? `<li><button data-action="nav" data-page="${id}" class="${page === id ? "active" : ""}" ${page === id ? 'aria-current="page"' : ""} title="${esc(text)}">${ic(icon)}<span>${esc(text)}</span>${count ? `<b class="rx-count">${count > 99 ? "99+" : count}</b>` : ""}</button></li>` : "";
-  return `<aside class="sidebar rx-sidebar"><div class="brand text-brand">${wordmark()}<span class="rx-brand-mini" aria-hidden="true">${esc(brandName().trim().charAt(0).toUpperCase())}</span></div><nav class="rx-nav" aria-label="Navigation principale">${item("courier", "box", "Mes livraisons")}${item("dashboard", "grid", "Tableau de bord")}${item("products", "box")}${courier() ? "" : `<div class="rx-group ${open ? "open" : ""} ${salesPages.includes(page) ? "current" : ""}"><button class="rx-nav-item rx-group-toggle" data-action="toggle-sales-menu" aria-expanded="${open}" title="Ventes">${ic("swap")}<span>Ventes</span>${ic("chevron", "rx-chevron")}</button><ul class="rx-sub">${sub("orders", "Historique")}${sub("online", "Commande en ligne", 0, "plus")}${sub("deliveries", "Livraisons", toDeliver, "box")}${sub("pos", "Point de vente", 0, "wallet")}</ul></div>`}${item("finance", "cash", "Caisse")}${item("movements", "history")}${item("profits", "chart")}${item("contacts", "users")}</nav><hr class="rx-divider"><nav class="rx-nav" aria-label="Compte et configuration">${item("settings", "book")}${item("account", "support")}</nav><div class="rx-side-bottom">${!promoHidden && allowed("pos") && page !== "pos" ? `<div class="rx-promo"><div class="rx-promo-head"><span class="rx-promo-icon">${ic("bolt")}</span><button class="rx-promo-close" data-action="hide-promo" aria-label="Masquer">${ic("close")}</button></div><strong>Passez à la caisse !</strong><p>Encaissez une vente en quelques secondes depuis le point de vente.</p><button class="rx-promo-btn" data-action="nav" data-page="pos">Ouvrir la caisse</button></div>` : ""}<button class="rx-collapse" data-action="toggle-sidebar" aria-pressed="${sidebarCollapsed}" title="${sidebarCollapsed ? "Déplier le menu" : "Réduire le menu"}">${ic("collapse")}<span>Réduire le menu</span></button><button class="rx-logout" data-action="logout" title="Se déconnecter">${ic("logout")}<span>Se déconnecter</span></button></div></aside>`;
+  return `<aside class="sidebar rx-sidebar"><div class="brand text-brand">${wordmark()}<span class="rx-brand-mini" aria-hidden="true">${esc(brandName().trim().charAt(0).toUpperCase())}</span></div><nav class="rx-nav" aria-label="Navigation principale">${item("courier", "box", "Mes livraisons")}${item("dashboard", "grid", "Tableau de bord")}${item("products", "box")}${courier() ? "" : `<div class="rx-group ${open ? "open" : ""} ${salesPages.includes(page) ? "current" : ""}"><button class="rx-nav-item rx-group-toggle" data-action="toggle-sales-menu" aria-expanded="${open}" title="Ventes">${ic("swap")}<span>Ventes</span>${ic("chevron", "rx-chevron")}</button><ul class="rx-sub">${sub("orders", "Historique")}${sub("online", "Commande en ligne", 0, "plus")}${sub("deliveries", "Livraisons", toDeliver, "box")}${sub("pos", "Point de vente", 0, "wallet")}${sub("cancelled", "Annulations", 0, "close")}</ul></div>`}${item("finance", "cash", "Caisse")}${item("movements", "history")}${item("profits", "chart")}${item("contacts", "users")}</nav><hr class="rx-divider"><nav class="rx-nav" aria-label="Compte et configuration">${item("settings", "book")}${item("account", "support")}</nav><div class="rx-side-bottom">${!promoHidden && allowed("pos") && page !== "pos" ? `<div class="rx-promo"><div class="rx-promo-head"><span class="rx-promo-icon">${ic("bolt")}</span><button class="rx-promo-close" data-action="hide-promo" aria-label="Masquer">${ic("close")}</button></div><strong>Passez à la caisse !</strong><p>Encaissez une vente en quelques secondes depuis le point de vente.</p><button class="rx-promo-btn" data-action="nav" data-page="pos">Ouvrir la caisse</button></div>` : ""}<button class="rx-collapse" data-action="toggle-sidebar" aria-pressed="${sidebarCollapsed}" title="${sidebarCollapsed ? "Déplier le menu" : "Réduire le menu"}">${ic("collapse")}<span>Réduire le menu</span></button><button class="rx-logout" data-action="logout" title="Se déconnecter">${ic("logout")}<span>Se déconnecter</span></button></div></aside>`;
 }
 // Live updates replace markup: keep expanded panels and the focused search field as they were.
 function keepUi() {
@@ -916,6 +918,12 @@ let board=null,boardError='',boardRequest=0,deliveryTab='to_assign',deliverySear
 let onlineCart=[],onlineQuery='',onlineCategory='',onlineLimit=48,onlineCartOpen=false;
 const newOnlineCustomer=()=>({client:'',phone:'',address:'',scheduled_at:'',payment:'on_delivery',mode:'Espèces',reference:'',delivery:'0',parcel:'no',region:'',transporter:'',note:''});
 let onlineCustomer=newOnlineCustomer();
+const newOnlineFees=()=>[{label:'Livraison',amount:''}];
+let onlineFees=newOnlineFees(),onlineDiscount={value:'',type:'amount'};
+const FEE_LABELS=['Livraison','Transport','Emballage','Frais de colis','Assurance','Installation','Frais de service'];
+const onlineFeeTotal=()=>Math.round(onlineFees.reduce((t,f)=>t+Math.max(0,Number(f.amount)||0)*100,0))/100;
+const onlineDiscountAmount=()=>{const v=Math.max(0,Number(onlineDiscount.value)||0),sub=onlineSubtotal();return Math.min(sub,onlineDiscount.type==='percent'?Math.round(sub*Math.min(v,100))/100:v);};
+const onlineTotal=()=>Math.round((onlineSubtotal()-onlineDiscountAmount()+onlineFeeTotal())*100)/100;
 const courier=()=>db?.me.role==='livreur';
 const DSTATUS={to_assign:['À assigner','warn'],assigned:['Assignée',''],in_progress:['En cours de livraison',''],postponed:['Reportée','warn'],failed:['Annulée par le livreur','bad'],shipped:['Colis expédié','neutral'],delivered:['Livrée',''],cancelled:['Annulée','bad']};
 const dBadge=o=>badge(...(DSTATUS[o.delivery_status]||[o.delivery_status||'—','neutral']));
@@ -1003,7 +1011,7 @@ function onlineCustomerForm(){
  <div class="d-choice" role="radiogroup" aria-label="Type d’envoi"><label><input type="radio" name="parcel" value="no" ${!parcel?'checked':''}><span>${ic('home')}Livraison à domicile<small>Antananarivo et environs</small></span></label><label><input type="radio" name="parcel" value="yes" ${parcel?'checked':''}><span>${ic('box')}Colis vers une région<small>Avec accusé de réception</small></span></label></div>
  ${parcel?`<label>Région de destination<select name="region" required><option value="">Choisir la région…</option>${regions.map(x=>`<option value="${esc(x.name)}" ${x.name===c.region?'selected':''}>${esc(x.name)} — ${esc(x.hub)} (${etaRange(x)})</option>`).join('')}</select></label>${r?`<div class="d-eta">${ic('calendar')}<span>Arrivée estimée depuis Antananarivo : <strong>${etaRange(r)}</strong> après l’expédition (${esc(r.hub)}).</span></div>`:''}${field('Transporteur prévu (facultatif)','transporter',c.transporter,'text','maxlength="120" placeholder="Coopérative, agence, compagnie…"')}`:''}
  ${field(parcel?'Adresse / ville de réception':'Adresse de livraison','address',c.address,'text','required maxlength="500" autocomplete="street-address"')}
- <div class="form-row">${field('Date et heure souhaitées (facultatif)','scheduled_at',c.scheduled_at,'datetime-local',`min="${nowMg()}"`)}${field('Frais de livraison (Ar)','delivery',c.delivery,'number','min="0" max="999999999" step="0.01"')}</div></fieldset>
+ ${field('Date et heure souhaitées (facultatif)','scheduled_at',c.scheduled_at,'datetime-local',`min="${nowMg()}"`)}</fieldset>
  <fieldset><legend>Paiement</legend>
  <div class="d-choice" role="radiogroup" aria-label="Paiement"><label><input type="radio" name="payment" value="on_delivery" ${!paid?'checked':''}><span>${ic('wallet')}Payé à la livraison<small>Encaissé par le livreur</small></span></label><label><input type="radio" name="payment" value="paid" ${paid?'checked':''}><span>${ic('check')}Déjà payé<small>Paiement reçu en ligne</small></span></label></div>
  ${paid?`<div class="form-row"><label>Mode de paiement<select name="mode">${options(PAY,c.mode)}</select></label>${field('Référence de paiement','reference',c.reference,'text','maxlength="120"')}</div>`:''}
@@ -1011,14 +1019,25 @@ function onlineCustomerForm(){
  ${onlineSummaryHtml()}<div class="modal-error" role="alert" id="online-error"></div><div class="modal-actions">${action('close','Retour au panier')}<button class="btn primary" type="submit">${ic('check')}Confirmer la livraison</button></div></form>`;
 }
 function onlineSummaryHtml(){
- const fee=Number(onlineCustomer.delivery)||0,count=onlineCart.reduce((t,i)=>t+i.qty,0);
- return `<div class="online-summary" id="online-summary"><div><span>Articles (${count})</span><strong>${money(onlineSubtotal())}</strong></div><div><span>Livraison</span><strong>${money(fee)}</strong></div><div class="grand"><span>Total ${onlineCustomer.payment==='paid'?'payé':'à encaisser'}</span><strong>${money(onlineSubtotal()+fee)}</strong></div></div>`;
+ const count=onlineCart.reduce((t,i)=>t+i.qty,0),disc=onlineDiscountAmount();
+ return `<div class="online-summary" id="online-summary"><div><span>Articles (${count})</span><strong>${money(onlineSubtotal())}</strong></div>${onlineFees.filter(f=>Number(f.amount)>0).map(f=>`<div><span>${esc(f.label||'Frais')}</span><strong>+ ${money(Number(f.amount))}</strong></div>`).join('')}${disc>0?`<div><span>Remise${onlineDiscount.type==='percent'?` (${Number(onlineDiscount.value)} %)`:''}</span><strong>− ${money(disc)}</strong></div>`:''}<div class="grand"><span>Total ${onlineCustomer.payment==='paid'?'payé':'à encaisser'}</span><strong>${money(onlineTotal())}</strong></div></div>`;
+}
+function onlineAdjustHtml(){
+ return `<section class="online-adjust" aria-label="Frais et remise"><header><span>Frais & remise</span>${onlineFees.length<10?action('online-fee-add','Ajouter un frais','plus','','soft'):''}</header>
+ ${onlineFees.map((f,i)=>`<div class="online-fee"><input type="text" list="fee-labels" maxlength="60" value="${esc(f.label)}" data-fee-label="${i}" placeholder="Transport, emballage…" aria-label="Libellé du frais ${i+1}"><span class="online-amount"><input type="number" min="0" max="999999999" step="100" inputmode="decimal" value="${esc(f.amount)}" data-fee-amount="${i}" placeholder="0" aria-label="Montant du frais ${i+1}"><i>Ar</i></span>${action('online-fee-remove','','close',`data-index="${i}" aria-label="Retirer ce frais"`,'icon')}</div>`).join('')}
+ <datalist id="fee-labels">${FEE_LABELS.map(l=>`<option value="${esc(l)}"></option>`).join('')}</datalist>
+ ${admin()?`<div class="online-fee online-discount"><label for="online-discount">Remise</label><span class="online-amount"><input id="online-discount" type="number" min="0" step="any" inputmode="decimal" value="${esc(onlineDiscount.value)}" data-online-discount placeholder="0" aria-label="Remise"><select data-online-discount-type aria-label="Type de remise"><option value="amount" ${onlineDiscount.type==='amount'?'selected':''}>Ar</option><option value="percent" ${onlineDiscount.type==='percent'?'selected':''}>%</option></select></span></div>`:`<p class="online-hint">${ic('info')}Remise réservée à l’administrateur.</p>`}</section>`;
+}
+function onlineTotalsHtml(){
+ const count=onlineCart.reduce((t,i)=>t+i.qty,0),fees=onlineFeeTotal(),disc=onlineDiscountAmount();
+ return `<div class="online-cart-total" id="online-totals"><div class="online-breakdown"><span>${count} article${count>1?'s':''} · ${money(onlineSubtotal())}</span>${fees>0?`<span>Frais + ${money(fees)}</span>`:''}${disc>0?`<span>Remise − ${money(disc)}</span>`:''}</div><div class="online-grand"><span>Total</span><strong>${money(onlineTotal())}</strong></div></div>`;
 }
 function onlineCartHtml(){
  const count=onlineCart.reduce((s,i)=>s+i.qty,0);
  return `<div class="pos-cart-head"><h2>Panier <span>${count}</span></h2>${onlineCart.length?action('online-clear','Vider','close','','soft'):''}${action('online-toggle','','close','aria-label="Fermer le panier"','icon pos-close')}</div>
- <div class="pos-cart-lines">${onlineCart.map(i=>{const p=getP(i.id);return `<article class="pos-cart-line"><div><strong>${esc(p?.name||'Produit indisponible')}</strong><small>${money(i.expected_price)} / unité</small></div>${action('online-remove','','close',`data-id="${esc(i.id)}" aria-label="Retirer ${esc(p?.name)}"`,'icon')}<div class="pos-quantity">${action('online-qty','−','',`data-id="${esc(i.id)}" data-step="-1" aria-label="Diminuer"`)}<input type="number" min="1" max="${p?p.qty-p.reserved:0}" step="1" value="${i.qty}" data-online-qty="${esc(i.id)}" aria-label="Quantité ${esc(p?.name)}">${action('online-qty','+','',`data-id="${esc(i.id)}" data-step="1" aria-label="Augmenter"`)}</div><b>${money(Math.round(i.expected_price*100)*i.qty/100)}</b></article>`;}).join('')||`<div class="online-empty">${ic('orders')}<strong>Panier vide</strong><span>Cliquez sur les produits commandés par le client pour les ajouter.</span></div>`}</div>
- <div class="online-cart-foot"><div class="online-cart-total"><span>Sous-total · ${count} article${count>1?'s':''}</span><strong>${money(onlineSubtotal())}</strong></div>${action('online-submit','Créer la livraison','arrow',onlineCart.length?'':'disabled','primary online-create')}</div>`;
+ <div class="pos-cart-lines">${onlineCart.map(i=>{const p=getP(i.id);return `<article class="pos-cart-line"><div><strong>${esc(p?.name||'Produit indisponible')}</strong><small>${money(i.expected_price)} / unité</small></div>${action('online-remove','','close',`data-id="${esc(i.id)}" aria-label="Retirer ${esc(p?.name)}"`,'icon')}<div class="pos-quantity">${action('online-qty','−','',`data-id="${esc(i.id)}" data-step="-1" aria-label="Diminuer"`)}<input type="number" min="1" max="${p?p.qty-p.reserved:0}" step="1" value="${i.qty}" data-online-qty="${esc(i.id)}" aria-label="Quantité ${esc(p?.name)}">${action('online-qty','+','',`data-id="${esc(i.id)}" data-step="1" aria-label="Augmenter"`)}</div><b>${money(Math.round(i.expected_price*100)*i.qty/100)}</b></article>`;}).join('')||`<div class="online-empty">${ic('orders')}<strong>Panier vide</strong><span>Cliquez sur les produits commandés par le client pour les ajouter.</span></div>`}
+ ${onlineCart.length?onlineAdjustHtml():''}</div>
+ <div class="online-cart-foot">${onlineTotalsHtml()}${action('online-submit','Créer la livraison','arrow',onlineCart.length?'':'disabled','primary online-create')}</div>`;
 }
 function openOnlineModal(){
  openModal('Informations de livraison',`<div id="online-modal-body">${onlineCustomerForm()}</div>`);
@@ -1056,13 +1075,16 @@ async function submitOnline(){
   const c=onlineCustomer,parcel=c.parcel==='yes';
   if(c.client.trim().length<2||c.phone.trim().length<3||c.address.trim().length<3)throw new Error('Nom du client, téléphone et adresse sont obligatoires.');
   if(parcel&&!regionOf(c.region))throw new Error('Choisissez la région de destination du colis.');
-  const fee=Math.round((Number(c.delivery)||0)*100)/100;if(fee<0)throw new Error('Frais de livraison invalides.');
-  const total=onlineSubtotal()+fee,paid=c.payment==='paid';
-  const d={client:c.client.trim(),phone:c.phone.trim(),address:c.address.trim(),scheduled_at:c.scheduled_at?mgInput(c.scheduled_at):'',delivery:fee,note:c.note.trim(),payment_timing:paid?'now':'on_delivery',paid:paid?total:0,mode:paid?c.mode:'Espèces',reference:paid?c.reference.trim():'',items:onlineCart.map(i=>({...i})),parcel,region:parcel?c.region:'',transporter:parcel?c.transporter.trim():''};
+  const fees=onlineFees.filter(f=>Number(f.amount)>0).map(f=>({label:f.label.trim(),amount:Math.round(Number(f.amount)*100)/100}));
+  if(fees.some(f=>f.label.length<2))throw new Error('Donnez un libellé à chaque frais (transport, emballage…).');
+  if(onlineFees.some(f=>Number(f.amount)<0))throw new Error('Montant de frais invalide.');
+  const disc=onlineDiscountAmount();if(Number(onlineDiscount.value)<0||(onlineDiscount.type==='amount'&&Number(onlineDiscount.value)>onlineSubtotal()))throw new Error('Remise invalide.');
+  const total=onlineTotal(),paid=c.payment==='paid';
+  const d={client:c.client.trim(),phone:c.phone.trim(),address:c.address.trim(),scheduled_at:c.scheduled_at?mgInput(c.scheduled_at):'',fees,discount:disc,discount_type:'amount',note:c.note.trim(),payment_timing:paid?'now':'on_delivery',paid:paid?total:0,mode:paid?c.mode:'Espèces',reference:paid?c.reference.trim():'',items:onlineCart.map(i=>({...i})),parcel,region:parcel?c.region:'',transporter:parcel?c.transporter.trim():''};
   if(err)err.textContent='';
   const button=f?.querySelector('button[type=submit]');if(button)button.classList.add('is-loading');
   await save('delivery:online_order',d,async()=>{
-   onlineCart=[];onlineCustomer=newOnlineCustomer();onlineCartOpen=false;
+   onlineCart=[];onlineCustomer=newOnlineCustomer();onlineFees=newOnlineFees();onlineDiscount={value:'',type:'amount'};onlineCartOpen=false;
    page='deliveries';deliveryTab='to_assign';render();await loadBoard();
    notify('Livraison créée : elle attend un livreur dans « À assigner ».');
   });
@@ -1098,8 +1120,11 @@ function deliveryCard(o,forCourier=false){
   if(o.parcel&&st!=='shipped')main.push(btn('d-ship','Remis au transporteur','truck',st==='in_progress'?'primary':''));
   if(st!=='shipped')more.push(btn('d-postpone','Reporter','calendar'),btn('d-fail','Annuler la livraison','close','danger'));
  }
- if(!forCourier)more.push(btn('invoice','Voir la facture','print'));
- if(open&&!forCourier&&admin())more.push(btn('cancel-order','Annuler la vente','close','danger'));
+ if(!forCourier)more.push(btn('invoice','Facture A5','print'));
+ more.push(btn('d-slip','Bon de livraison','orders'));
+ if(o.parcel)more.push(btn('d-label','Étiquette colis','tag'));
+ more.push(btn('d-copy','Copier le résumé','pencil'));
+ if(!forCourier&&admin()&&o.fulfillment!=='cancelled')more.push(btn('cancel-order',o.fulfillment==='delivered'?'Annuler / rembourser':'Annuler la commande','close','danger'));
  const label=DSTATUS[st]?.[0]||st||'—',late=o.parcel&&st==='shipped'&&o.eta_at&&new Date(o.eta_at)<new Date();
  const items=o.items||[],count=items.reduce((s,i)=>s+Number(i.qty||0),0);
  const log=(o.delivery_log||[]).slice(-4).reverse();
@@ -1160,6 +1185,12 @@ const deliveryClicks={
  'delivery-tab'(b){deliveryTab=b.dataset.tab;$('#view').innerHTML=views.deliveries();},
  'courier-tab'(b){courierTab=b.dataset.tab==='done'?'done':'todo';$('#view').innerHTML=views.courier();},
  'board-reload':async()=>{await loadBoard();},
+ async 'd-slip'(b){const o=dOrder(b.dataset.id);await resolveCompanyLogo(o.company||db.settings);await printDoc(deliverySlipHtml(o),'A5 portrait');},
+ async 'd-label'(b){const o=dOrder(b.dataset.id);await printDoc(parcelLabelHtml(o),'A6 portrait');},
+ async 'd-copy'(b){const o=dOrder(b.dataset.id),t=deliverySummaryText(o);try{await navigator.clipboard.writeText(t);notify('Résumé de la livraison copié : collez-le dans WhatsApp ou un SMS.');}catch{openModal('Résumé de la livraison',`<textarea class="copy-box" rows="8" readonly>${esc(t)}</textarea>`);}},
+ 'audit-reload':async()=>{await loadAudit();},
+ async 'audit-days'(b){auditDays=Number(b.dataset.days);audit=null;$('#view').innerHTML=views.cancelled();await loadAudit();},
+ 'audit-category'(b){auditCategory=b.dataset.category;$('#view').innerHTML=views.cancelled();},
  'd-assign'(b){const o=dOrder(b.dataset.id),cs=(board?.couriers||[]).filter(c=>c.active);if(!cs.length)throw new Error('Aucun livreur actif. Créez un compte « Livreur » dans Paramètres › Équipe.');openModal('Assigner un livreur',form('d-assign-form',`${dHead(o)}<label>Livreur<select name="courier_id" required>${cs.map(c=>`<option value="${esc(c.id)}" ${c.id===o.courier_id?'selected':''}>${esc(c.name)} · ${c.open} en cours</option>`).join('')}</select></label>`,'Assigner'));},
  async 'd-unassign'(b){const o=dOrder(b.dataset.id);if(!confirm(`Retirer ${o.courier_name} de la livraison ${no(o)} ?`))return;await save('delivery:unassign',{id:o.id});},
  async 'd-start'(b){await save('delivery:start',{id:b.dataset.id},()=>notify('Livraison en cours.'));},
@@ -1172,7 +1203,9 @@ const deliveryClicks={
  'online-add'(b){const p=getP(b.dataset.id),line=onlineCart.find(i=>i.id===p?.id);if(!p||!p.active||(line?.qty||0)+1>p.qty-p.reserved)throw new Error('Stock disponible insuffisant.');captureOnline();if(line)line.qty++;else{if(onlineCart.length>=100)throw new Error('100 références maximum.');onlineCart.push({id:p.id,qty:1,expected_price:p.sell});}updateOnline();},
  'online-remove'(b){captureOnline();onlineCart=onlineCart.filter(i=>i.id!==b.dataset.id);updateOnline();},
  'online-qty'(b){captureOnline();const i=onlineCart.find(x=>x.id===b.dataset.id),p=getP(b.dataset.id);if(!i||!p)return;const q=i.qty+Number(b.dataset.step);if(q<1){onlineCart=onlineCart.filter(x=>x!==i);}else if(q>p.qty-p.reserved)throw new Error('Stock disponible insuffisant.');else i.qty=q;updateOnline();},
- 'online-clear'(){captureOnline();onlineCart=[];updateOnline();},
+ 'online-clear'(){captureOnline();onlineCart=[];onlineFees=newOnlineFees();onlineDiscount={value:'',type:'amount'};updateOnline();},
+ 'online-fee-add'(){if(onlineFees.length>=10)return;onlineFees.push({label:'',amount:''});updateOnline(false);$(`[data-fee-label="${onlineFees.length-1}"]`)?.focus();},
+ 'online-fee-remove'(b){onlineFees.splice(Number(b.dataset.index),1);updateOnline(false);},
  'online-toggle'(){captureOnline();onlineCartOpen=!onlineCartOpen;$('.online-page')?.classList.toggle('pos-cart-open',onlineCartOpen);},
  'online-category'(b){captureOnline();onlineCategory=b.dataset.category;$('#view').innerHTML=views.online();},
  'online-more'(){captureOnline();onlineLimit+=48;updateOnline();},
@@ -1190,10 +1223,120 @@ const deliveryForms={
  'online-order-form':()=>submitOnline(),
 };
 
+/* ---------- Delivery documents: delivery note and parcel label ---------- */
+function docCompany(o){const c=o.company?.shop?o.company:db.settings,d=c.documents||{};return {name:d.company_name||c.shop,address:c.address||'',phone:c.phone||'',logo:companyLogo(c)};}
+function deliverySlipHtml(o){
+ const c=docCompany(o),due=o.fulfillment==='cancelled'?0:dueOf(o),r=o.parcel?regionOf(o.region):null;
+ return `<article class="invoice a5-invoice dslip"><header class="invoice-head"><div class="invoice-brand">${c.logo?`<img class="invoice-logo" src="${c.logo}" alt="">`:''}<div><h2>${esc(c.name)}</h2>${c.address?`<p>${esc(c.address)}</p>`:''}${c.phone?`<p>Tél. ${esc(c.phone)}</p>`:''}</div></div><div class="invoice-reference"><span class="invoice-eyebrow">BON DE LIVRAISON</span><strong>${esc(no(o))}</strong><p>${date(o.created_at)}</p></div></header>
+ <section class="invoice-client"><div><span class="invoice-eyebrow">DESTINATAIRE</span><strong>${esc(o.client)}</strong>${o.phone?`<p>Tél. ${esc(o.phone)}</p>`:''}<p>${esc(o.address||'')}</p>${o.parcel?`<p>Colis · ${esc(o.region)}${r?` (${esc(r.hub)})`:''}</p>`:''}</div><div class="invoice-delivery"><span class="invoice-eyebrow">LIVRAISON</span><strong>${o.scheduled_at?esc(mgDate(o.scheduled_at)):'Horaire libre'}</strong>${o.courier_name?`<p>Livreur : ${esc(o.courier_name)}</p>`:''}${o.transporter?`<p>Transporteur : ${esc(o.transporter)}${o.tracking?` · ${esc(o.tracking)}`:''}</p>`:''}</div></section>
+ <table class="dslip-table"><thead><tr><th>Article</th><th class="right">Qté</th><th class="right">Vérifié</th></tr></thead><tbody>${(o.items||[]).map(i=>`<tr><td>${esc(i.name)}</td><td class="right">${i.qty}</td><td class="right">☐</td></tr>`).join('')}</tbody></table>
+ <div class="dslip-due ${due>0?'':'paid'}"><span>${due>0?'Montant à encaisser à la livraison':'Commande réglée'}</span><strong>${due>0?money(due):'Rien à encaisser'}</strong></div>
+ ${o.note?`<p class="invoice-note">${esc(o.note)}</p>`:''}
+ <div class="dslip-sign"><div><span>Remis par (livreur)</span></div><div><span>Reçu en bon état par le client<br>Nom, date et signature</span></div></div></article>`;
+}
+function parcelLabelHtml(o){
+ const c=docCompany(o),r=regionOf(o.region),due=dueOf(o);
+ return `<article class="plabel"><div class="plabel-top"><span>COLIS</span><strong>${esc(no(o))}</strong></div><div class="plabel-to"><span>DESTINATAIRE</span><strong>${esc(o.client)}</strong><p class="plabel-phone">${esc(o.phone||'')}</p><p>${esc(o.address||'')}</p></div><div class="plabel-region"><strong>${esc((o.region||'').toUpperCase())}</strong>${r?`<span>${esc(r.hub)}</span>`:''}</div><div class="plabel-meta">${o.transporter?`<div><span>Transporteur</span><b>${esc(o.transporter)}</b></div>`:''}${o.tracking?`<div><span>Réf.</span><b>${esc(o.tracking)}</b></div>`:''}<div><span>Articles</span><b>${(o.items||[]).reduce((t,i)=>t+Number(i.qty),0)}</b></div><div><span>À encaisser</span><b>${due>0?money(due):'Payé'}</b></div></div><div class="plabel-from"><span>EXPÉDITEUR</span><strong>${esc(c.name)}</strong><p>${esc([c.address,c.phone].filter(Boolean).join(' · '))}</p></div></article>`;
+}
+async function printDoc(html,size){
+ const root=$('#print-root');root.innerHTML=html;document.body.classList.remove('ticket');
+ let style=$('#print-size');if(!style){style=document.createElement('style');style.id='print-size';document.head.append(style);}
+ style.textContent=`@media print{@page{size:${size};margin:8mm}}`;
+ await document.fonts.ready;await Promise.all([...root.querySelectorAll('img')].map(img=>img.decode().catch(()=>{})));window.print();
+}
+function deliverySummaryText(o){const due=dueOf(o);return [`${no(o)} · ${o.client}`,o.phone&&`Tél. ${o.phone}`,`Adresse : ${o.address||'—'}${o.parcel?` (colis ${o.region})`:''}`,o.scheduled_at&&`Créneau : ${mgDate(o.scheduled_at)}`,`Articles : ${(o.items||[]).map(i=>`${i.qty}× ${i.name}`).join(', ')}`,due>0?`À encaisser : ${money(due)}`:'Déjà payé',o.note&&`Note : ${o.note}`].filter(Boolean).join('\n');}
+
+/* ---------- Cancellation and refund (administrator, mandatory reason) ---------- */
+const CANCEL_CATEGORIES=['Client injoignable','Client a renoncé','Adresse introuvable','Retard de livraison','Produit défectueux','Produit non conforme','Erreur de commande','Rupture de stock','Prix contesté','Paiement non reçu','Doublon','Autre'];
+function cancelRefundForm(id){
+ const o=getO(id)||dOrder(id);if(!o)throw new Error('Vente introuvable.');
+ const paid=Math.max(0,Number(o.paid||0)),delivered=o.fulfillment==='delivered';
+ openModal(`Annuler ${no(o)} · ${o.client}`,form('cancel-form',`<input type="hidden" name="id" value="${esc(o.id)}">
+ <div class="cr-facts"><div><span>Total</span><strong>${money(o.total)}</strong></div><div><span>Déjà encaissé</span><strong>${money(paid)}</strong></div><div><span>Stock</span><strong>${delivered?'Retour en stock':'Réservation libérée'}</strong></div></div>
+ <label>Motif d’annulation<select name="category" required><option value="">Choisir le motif…</option>${CANCEL_CATEGORIES.map(c=>`<option>${esc(c)}</option>`).join('')}</select></label>
+ <label>Détail du motif (obligatoire)<textarea name="reason" required minlength="3" maxlength="300" rows="3" placeholder="Que s’est-il passé ? Ce détail alimente l’analyse automatique."></textarea></label>
+ ${paid>0?`<div class="form-row">${field('Montant remboursé (Ar)','refund',String(paid),'number',`required min="0" max="${paid}" step="0.01"`)}<label>Mode de remboursement<select name="mode">${options(PAY,'Espèces')}</select></label></div><p class="form-hint">Remboursement total par défaut. Diminuez le montant pour retenir des frais (transport, emballage…).</p>`:`<p class="form-hint">Aucun montant encaissé : aucun remboursement à effectuer.</p>`}
+ <label class="check"><input name="confirmed" type="checkbox" required>${delivered?'Je confirme le retour physique des articles revendables':'Je confirme l’annulation'}${paid>0?' et le remboursement réel au client':''}.</label>`,'Confirmer l’annulation'));
+}
+
+/* ---------- Cancelled orders and automatic sales analysis ---------- */
+let audit=null,auditError='',auditDays=90,auditCategory='',auditQuery='',auditRequest=0;
+async function loadAudit(show=true){
+ if(!session||!admin())return;
+ const request=++auditRequest;auditError='';
+ try{const {data,error}=await client.rpc('atom_sales_audit',{p_days:auditDays});if(error)throw error;if(request!==auditRequest)return;audit=data;}
+ catch(e){if(request!==auditRequest)return;auditError=errorText(e);}
+ if(show&&page==='cancelled'&&$('#view')&&!modal.open){const ui=keepUi();$('#view').innerHTML=views.cancelled();restoreUi(ui);}
+}
+const pct=(a,b)=>b?Math.round(a/b*1000)/10:0;
+function auditPeriod(){
+ const now=new Date(audit.now),start=new Date(now-auditDays*864e5),prevStart=new Date(now-2*auditDays*864e5);
+ const all=audit.orders.map(o=>({...o,created:new Date(o.created_at)}));
+ return {cur:all.filter(o=>o.created>=start),prev:all.filter(o=>o.created>=prevStart&&o.created<start),now};
+}
+// Rule-based analysis agent: scans the period for leaks, risks and improvement points.
+function auditFindings(){
+ const {cur,prev,now}=auditPeriod(),out=[];
+ const add=(level,area,title,detail,advice)=>out.push({level,area,title,detail,advice});
+ const cancelled=cur.filter(o=>o.fulfillment==='cancelled'),rate=pct(cancelled.length,cur.length);
+ const prevRate=pct(prev.filter(o=>o.fulfillment==='cancelled').length,prev.length);
+ const group=(list,key)=>{const m=new Map();for(const o of list){const k=key(o);if(!k)continue;m.set(k,[...(m.get(k)||[]),o]);}return [...m.entries()].sort((a,b)=>b[1].length-a[1].length);};
+ if(cur.length>=5&&rate>=15)add('critical','Annulations',`Taux d’annulation élevé : ${rate} %`,`${cancelled.length} commande(s) annulée(s) sur ${cur.length} (période précédente : ${prevRate} %).`,'Confirmez chaque commande par téléphone avant de réserver le stock et demandez un acompte pour les commandes en ligne.');
+ else if(cur.length>=5&&rate>=7)add('warning','Annulations',`Taux d’annulation à surveiller : ${rate} %`,`${cancelled.length} annulation(s) sur ${cur.length} commandes (période précédente : ${prevRate} %).`,'Analysez les motifs ci-dessous et traitez en priorité le plus fréquent.');
+ if(prev.length>=5&&rate-prevRate>=5)add('warning','Annulations','Les annulations augmentent',`+${Math.round((rate-prevRate)*10)/10} points par rapport à la période précédente.`,'Vérifiez ce qui a changé : nouveaux produits, nouveau livreur, délais, prix.');
+ const cats=group(cancelled,o=>o.cancel_category||(o.cancel_reason?'Autre':''));
+ if(cats[0]&&cats[0][1].length>=2){const [c,l]=cats[0];const advice={'Client injoignable':'Appelez le client avant le départ du livreur et confirmez le créneau par SMS.','Client a renoncé':'Réduisez le délai entre commande et livraison ; un acompte limite les renoncements.','Adresse introuvable':'Demandez un repère précis ou une localisation partagée à la commande.','Retard de livraison':'Assignez plus tôt et répartissez mieux les tournées entre livreurs.','Produit défectueux':'Contrôlez les articles avant expédition et vérifiez le lot ou le fournisseur.','Produit non conforme':'Améliorez photos et descriptions ; confirmez modèle et couleur avec le client.','Erreur de commande':'Relisez le panier avec le client avant validation.','Rupture de stock':'Mettez à jour le stock et relevez les seuils minimum.','Prix contesté':'Affichez clairement prix et frais avant confirmation.','Paiement non reçu':'Exigez le paiement ou un acompte avant expédition.','Doublon':'Recherchez le client avant de créer une nouvelle commande.'}[c]||'Précisez les motifs « Autre » pour mieux cibler les actions.';add(l.length>=3?'critical':'warning','Motifs',`Motif principal : ${c}`,`${l.length} annulation(s) (${pct(l.length,cancelled.length)} % des annulations).`,advice);}
+ const noReason=cancelled.filter(o=>!o.cancel_reason).length;if(noReason)add('info','Traçabilité',`${noReason} annulation(s) sans motif`,'Annulations importées ou antérieures au motif obligatoire.','Les nouvelles annulations exigent désormais un motif.');
+ const deliv=cur.filter(o=>o.distribution==='delivery');
+ for(const [name,list] of group(deliv,o=>o.courier_name)){const bad=list.filter(o=>o.fulfillment==='cancelled'||(o.delivery_log||[]).some(l=>l.status==='failed'));if(list.length>=4&&pct(bad.length,list.length)>=25)add('warning','Livreurs',`${name} : ${pct(bad.length,list.length)} % d’échecs`,`${bad.length} livraison(s) échouée(s) ou annulée(s) sur ${list.length}.`,'Faites le point avec ce livreur : itinéraires, appels avant passage, horaires.');}
+ const postponed=deliv.filter(o=>(o.delivery_log||[]).filter(l=>l.status==='postponed').length>=2);if(postponed.length)add('warning','Livraisons',`${postponed.length} livraison(s) reportée(s) plusieurs fois`,postponed.slice(0,4).map(o=>no(o)).join(', '),'Fixez un créneau ferme avec le client ou annulez avec motif pour libérer le stock.');
+ const late=deliv.filter(o=>o.scheduled_at&&o.delivered_at&&new Date(o.delivered_at)-new Date(o.scheduled_at)>2*36e5);if(deliv.length>=4&&late.length)add(pct(late.length,deliv.length)>=20?'warning':'info','Délais',`${late.length} livraison(s) en retard de plus de 2 h`,`${pct(late.length,deliv.length)} % des livraisons planifiées.`,'Assignez les livraisons dès leur création et évitez de surcharger un livreur.');
+ const slowAssign=deliv.filter(o=>o.assigned_at&&new Date(o.assigned_at)-new Date(o.created_at)>6*36e5);if(slowAssign.length>=2)add('info','Délais',`${slowAssign.length} livraison(s) assignée(s) après plus de 6 h`,'Le temps d’attente avant assignation retarde le client.','Surveillez l’onglet « À assigner » : il est mis à jour en direct.');
+ const waiting=deliv.filter(o=>o.fulfillment==='reserved'&&o.delivery_status==='to_assign'&&now-new Date(o.created_at)>24*36e5);if(waiting.length)add('critical','Livraisons',`${waiting.length} commande(s) non assignée(s) depuis plus de 24 h`,waiting.slice(0,5).map(o=>`${no(o)} · ${o.client}`).join(', '),'Assignez-les maintenant ou annulez-les avec motif pour libérer le stock réservé.');
+ const parcels=cur.filter(o=>o.parcel&&o.fulfillment==='reserved'&&o.eta_at&&new Date(o.eta_at)<now);if(parcels.length)add('warning','Colis',`${parcels.length} colis sans accusé après la date estimée`,parcels.slice(0,5).map(o=>`${no(o)} → ${o.region}`).join(', '),'Appelez les destinataires et le transporteur, puis validez l’accusé de réception.');
+ for(const [region,list] of group(cur.filter(o=>o.parcel),o=>o.region)){const bad=list.filter(o=>o.fulfillment==='cancelled');if(list.length>=3&&pct(bad.length,list.length)>=30)add('warning','Régions',`Colis vers ${region} : ${pct(bad.length,list.length)} % d’annulations`,`${bad.length} sur ${list.length}.`,'Exigez le paiement avant expédition vers cette région ou changez de transporteur.');}
+ const od=cur.filter(o=>o.payment_timing==='on_delivery'),pd=cur.filter(o=>o.payment_timing!=='on_delivery'&&o.distribution==='delivery');
+ const odRate=pct(od.filter(o=>o.fulfillment==='cancelled').length,od.length),pdRate=pct(pd.filter(o=>o.fulfillment==='cancelled').length,pd.length);
+ if(od.length>=4&&odRate>=10&&odRate>pdRate+5)add('warning','Paiement',`Paiement à la livraison : ${odRate} % d’annulations`,`Contre ${pdRate} % pour les commandes payées à l’avance.`,'Proposez un acompte (MVola, Orange Money, Airtel Money) pour confirmer les commandes.');
+ for(const c of audit.couriers||[]){const due=Number(c.cash?.due||0),age=c.cash?.oldest_due?(now-new Date(c.cash.oldest_due))/864e5:0;if(due>0&&age>=2)add('critical','Caisse',`${c.name} détient ${money(due)} depuis ${Math.floor(age)} jour(s)`,'Espèces encaissées à la livraison non remises à la boutique.','Récupérez l’argent et enregistrez la remise dans Livraisons › Livreurs & encaissements.');}
+ const refunded=cancelled.reduce((t,o)=>t+Number(o.refunded||0),0);if(refunded>0)add('info','Remboursements',`${money(refunded)} remboursés sur la période`,`${cancelled.filter(o=>Number(o.refunded)>0).length} remboursement(s).`,'Retenez les frais engagés (transport, emballage) quand la politique de retour le permet.');
+ const delivered=cur.filter(o=>o.fulfillment==='delivered');
+ const discount=delivered.reduce((t,o)=>t+Number(o.discount||0),0),gross=delivered.reduce((t,o)=>t+Number(o.subtotal||0),0);
+ if(gross>0&&pct(discount,gross)>=8)add('warning','Remises',`Remises élevées : ${pct(discount,gross)} % du chiffre d’affaires`,`${money(discount)} accordés sur ${money(gross)} de ventes.`,'Fixez une remise maximale et réservez-la aux clients fidèles ou aux gros paniers.');
+ const below=[];for(const o of delivered)for(const i of o.items||[]){const unit=Number(i.price??i.expected_price??0),buy=Number(i.buy||0);if(buy>0&&unit>0&&unit<buy)below.push(`${i.name} (${no(o)})`);}
+ if(below.length)add('critical','Marges',`${below.length} article(s) vendu(s) sous le prix d’achat`,below.slice(0,5).join(', '),'Vérifiez les prix de vente et les remises accordées sur ces produits.');
+ const feeOrders=deliv.filter(o=>o.fulfillment!=='cancelled'&&Number(o.delivery||0)===0&&!o.parcel);if(deliv.length>=5&&pct(feeOrders.length,deliv.length)>=50)add('info','Frais',`${pct(feeOrders.length,deliv.length)} % des livraisons sans frais facturés`,`${feeOrders.length} livraison(s) à domicile sans frais.`,'Ajoutez les frais de transport ou d’emballage dans le panier de la commande en ligne.');
+ const unpaid=cur.filter(o=>o.fulfillment==='delivered'&&Number(o.paid)<Number(o.total));if(unpaid.length)add('warning','Encaissement',`${unpaid.length} vente(s) livrée(s) non soldée(s)`,`Reste dû : ${money(unpaid.reduce((t,o)=>t+Number(o.total)-Number(o.paid),0))}.`,'Relancez ces clients depuis l’historique des ventes.');
+ const prodCancel=new Map();for(const o of cancelled)for(const i of o.items||[])prodCancel.set(i.name,(prodCancel.get(i.name)||0)+Number(i.qty));
+ const topProd=[...prodCancel].sort((a,b)=>b[1]-a[1])[0];if(topProd&&topProd[1]>=2)add('warning','Produits',`Produit le plus annulé : ${topProd[0]}`,`${topProd[1]} unité(s) annulée(s).`,'Vérifiez la qualité, la description, la photo et le prix de ce produit.');
+ const repeat=group(cancelled,o=>(o.phone||'').replace(/\D/g,'')).filter(([k,l])=>k&&l.length>=2);if(repeat.length)add('warning','Clients',`${repeat.length} client(s) avec plusieurs annulations`,repeat.slice(0,4).map(([,l])=>`${l[0].client} (${l.length})`).join(', '),'Demandez un paiement à l’avance à ces clients.');
+ for(const [seller,list] of group(cur,o=>o.actor_name)){const bad=list.filter(o=>o.fulfillment==='cancelled');if(list.length>=6&&pct(bad.length,list.length)>=20)add('info','Équipe',`Ventes de ${seller} : ${pct(bad.length,list.length)} % d’annulations`,`${bad.length} sur ${list.length}.`,'Accompagnez ce vendeur sur la confirmation des commandes.');}
+ const low=(audit.stock||[]).filter(p=>p.qty-p.reserved<=p.minimum);if(low.length)add(low.some(p=>p.qty-p.reserved<=0)?'warning':'info','Stock',`${low.length} produit(s) au seuil minimum`,low.slice(0,5).map(p=>p.name).join(', '),'Réapprovisionnez avant d’accepter de nouvelles commandes en ligne.');
+ const order={critical:0,warning:1,info:2};out.sort((a,b)=>order[a.level]-order[b.level]);
+ const score=Math.max(0,100-out.reduce((t,f)=>t+(f.level==='critical'?18:f.level==='warning'?8:2),0));
+ return {findings:out,score,cur,cancelled,rate,prevRate,refunded};
+}
+function cancelledView(){
+ if(auditError&&!audit)return `<div class="notice error" role="alert">${esc(auditError)} ${action('audit-reload','Réessayer','refresh')}</div>`;
+ if(!audit){void loadAudit();return '<div class="empty" role="status">Analyse des ventes en cours…</div>';}
+ const a=auditFindings(),lost=a.cancelled.reduce((t,o)=>t+Number(o.total),0);
+ const q=auditQuery.toLowerCase().trim();
+ const list=a.cancelled.filter(o=>(!auditCategory||(o.cancel_category||'Non renseigné')===auditCategory)&&(!q||`${no(o)} ${o.client} ${o.phone} ${o.cancel_reason} ${o.cancelled_by} ${o.courier_name}`.toLowerCase().includes(q)));
+ const cats=[...new Set(a.cancelled.map(o=>o.cancel_category||'Non renseigné'))];
+ const tone=a.score>=80?'ok':a.score>=55?'warn':'bad',lv={critical:['Critique','bad','alert'],warning:['À corriger','warn','alert'],info:['Conseil','info','info']};
+ return `<section class="d-kpis"><div class="d-kpi"><span class="d-kpi-icon">${ic('close')}</span><span class="d-kpi-label">Annulations</span><strong>${a.cancelled.length}</strong><small>sur ${a.cur.length} commandes · ${auditDays} jours</small></div><div class="d-kpi ${a.rate>=10?'attn':''}"><span class="d-kpi-icon">${ic('trend')}</span><span class="d-kpi-label">Taux d’annulation</span><strong>${a.rate} %</strong><small>période précédente : ${a.prevRate} %</small></div><div class="d-kpi"><span class="d-kpi-icon">${ic('orders')}</span><span class="d-kpi-label">Montant annulé</span><strong>${money(lost)}</strong><small>ventes perdues</small></div><div class="d-kpi"><span class="d-kpi-icon">${ic('wallet')}</span><span class="d-kpi-label">Remboursé</span><strong>${money(a.refunded)}</strong><small>aux clients</small></div></section>
+ <section class="d-panel agent"><header class="d-panel-head"><div class="agent-title"><span class="agent-icon">${ic('bolt')}</span><div><h2>Agent d’analyse des ventes</h2><p>Analyse automatique des ${auditDays} derniers jours · mise à jour en direct</p></div></div><div class="agent-score ${tone}"><strong>${a.score}</strong><span>/100<br>santé des ventes</span></div></header>
+ ${a.findings.length?`<div class="agent-list">${a.findings.map(f=>`<article class="agent-item ${lv[f.level][1]}"><span class="agent-dot">${ic(lv[f.level][2])}</span><div><div class="agent-meta"><span class="d-status ${lv[f.level][1]}"><i></i>${lv[f.level][0]}</span><small>${esc(f.area)}</small></div><strong>${esc(f.title)}</strong><p>${esc(f.detail)}</p><p class="agent-advice">${ic('arrow')}<span>${esc(f.advice)}</span></p></div></article>`).join('')}</div>`:`<div class="agent-ok">${ic('check')}<span>Aucune faille détectée sur la période. Continuez ainsi !</span></div>`}</section>
+ <div class="d-toolbar"><div class="d-tabs" role="tablist">${[[30,'30 j'],[90,'90 j'],[180,'6 mois'],[365,'12 mois']].map(([d,l])=>`<button type="button" role="tab" data-action="audit-days" data-days="${d}" class="${auditDays===d?'active':''}" aria-selected="${auditDays===d}">${l}</button>`).join('')}</div><div class="search">${ic('search')}<input id="audit-search" type="search" value="${esc(auditQuery)}" placeholder="Facture, client, motif, livreur…" aria-label="Rechercher une annulation"></div>${action('audit-reload','Actualiser','refresh')}</div>
+ ${cats.length>1?`<div class="d-tabs cat-tabs">${['',...cats].map(c=>`<button type="button" data-action="audit-category" data-category="${esc(c)}" class="${auditCategory===c?'active':''}">${esc(c||'Tous les motifs')}${c?`<b>${a.cancelled.filter(o=>(o.cancel_category||'Non renseigné')===c).length}</b>`:''}</button>`).join('')}</div>`:''}
+ <section class="d-panel"><header class="d-panel-head"><div><h2>Commandes annulées</h2><p>${list.length} commande(s) · motif, remboursement et responsable</p></div></header>${list.length?`<div class="cx-list">${list.map(o=>`<article class="cx-row"><span class="d-avatar">${esc(initials(o.client))}</span><div class="cx-main"><div class="cx-head"><strong>${esc(o.client)}</strong><small>${esc(no(o))} · ${o.channel==='online'?'En ligne':'Caisse'}${o.courier_name?` · ${esc(o.courier_name)}`:''}${o.region?` · ${esc(o.region)}`:''}</small></div><div class="cx-reason"><span class="d-status bad"><i></i>${esc(o.cancel_category||'Non renseigné')}</span><span>${esc(o.cancel_reason||'Motif non renseigné (annulation importée)')}</span></div><small class="cx-by">Annulée ${o.cancelled_at?esc(mgDate(o.cancelled_at)):''}${o.cancelled_by?` par ${esc(o.cancelled_by)}`:''} · commande du ${esc(mgDate(o.created_at))}</small></div><dl class="cx-figures"><div><dt>Montant</dt><dd>${money(o.total)}</dd></div><div><dt>Remboursé</dt><dd>${Number(o.refunded)>0?`${money(o.refunded)}<small>${esc(o.refund_mode)}</small>`:'—'}</dd></div></dl>${action('invoice','','print',`data-id="${esc(o.id)}" aria-label="Facture ${esc(no(o))}" title="Facture"`,'icon')}</article>`).join('')}</div>`:empty('Aucune commande annulée pour ce filtre.','check')}</section>`;
+}
+
 const views = {
   pos: () => posView(),
   deliveries: () => deliveriesBoardView(),
   online: () => onlineView(),
+  cancelled: () => cancelledView(),
   courier: () => courierView(),
   dashboard() {
     return studioDashboard() + dashboardProfit();
@@ -1617,17 +1760,6 @@ function paymentForm(id) {
     ),
   );
 }
-function cancelForm(id) {
-  const o = getO(id);
-  openModal(
-    "Annuler " + no(o),
-    form(
-      "cancel-form",
-      `<input type="hidden" name="id" value="${esc(id)}"><div class="notice error">${o.fulfillment === "delivered" ? "Tous les articles doivent être récupérés et revendables. Ils seront remis en stock." : "La réservation sera libérée."}<br>Remboursement à effectuer : <strong>${money(o.paid)}</strong>. Les articles défectueux nécessitent ensuite une sortie motivée.</div>${field("Motif", "reason", "", "text", 'required minlength="3" maxlength="300"')}<label>Mode de remboursement<select name="mode">${options(PAY, "Espèces")}</select></label><label class="check"><input name="confirmed" type="checkbox" required>Je confirme le retour physique si livré, et le remboursement réel des sommes encaissées.</label>`,
-      "Confirmer l’annulation",
-    ),
-  );
-}
 function invoiceHtml(o) {
   const importNote = 'Import historique : livraison supposée, frais inclus dans le paiement total ; contrôler les remises livreur.';
   const invoiceNote = o.legacy && o.note === importNote ? '' : o.note;
@@ -1639,7 +1771,7 @@ function invoiceHtml(o) {
   const due = cancelled ? 0 : Math.max(0, Number(o.total) - Number(o.paid));
   const status = cancelled ? 'ANNULÉE' : due === 0 ? 'PAYÉE' : Number(o.paid)>0 ? 'PAIEMENT PARTIEL' : 'À RÉGLER';
   const modes = [...new Set((o.payment_history || []).filter(p => Number(p.amount)>0).map(p => p.mode))];
-  return `<article class="invoice a5-invoice ${cancelled ? 'invoice-cancelled' : ''}"><header class="invoice-head"><div class="invoice-brand">${companyLogo(company) ? `<img class="invoice-logo" src="${companyLogo(company)}" alt="Logo de ${esc(companyName)}">` : ''}<div><h2>${esc(companyName)}</h2>${company.address ? `<p>${esc(company.address)}</p>` : ''}${company.phone ? `<p>Tél. ${esc(company.phone)}</p>` : ''}${[doc.email,doc.website,doc.registration,doc.header].filter(Boolean).map(v=>`<p class="invoice-note">${esc(v)}</p>`).join('')}</div></div><div class="invoice-reference"><span class="invoice-eyebrow">FACTURE</span><strong>${esc(no(o))}</strong><p>${date(o.created_at)}</p><span class="invoice-state">${status}</span></div></header><section class="invoice-client"><div><span class="invoice-eyebrow">FACTURÉ À</span><strong>${esc(o.client)}</strong>${o.phone ? `<p>Tél. ${esc(o.phone)}</p>` : ''}${o.address ? `<p>${esc(o.address)}</p>` : ''}</div><div class="invoice-delivery"><span class="invoice-eyebrow">LIVRAISON</span><strong>${cancelled ? 'Vente annulée' : o.fulfillment === 'delivered' ? 'Articles remis au client' : 'À livrer · stock réservé'}</strong>${o.scheduled_at ? `<p>Prévue : ${date(o.scheduled_at)}</p>` : ''}${o.delivered_at ? `<p>${date(o.delivered_at)}</p>` : ''}</div></section><table class="invoice-lines"><thead><tr><th scope="col">Désignation</th><th scope="col" class="right">Qté</th><th scope="col" class="right">Prix unitaire</th><th scope="col" class="right">Montant</th></tr></thead><tbody>${o.items.map(i => `<tr><td><strong>${esc(i.name)}</strong>${i.sku ? `<small>Réf. ${esc(i.sku)}</small>` : ''}${i.serial ? `<small>S/N ${esc(i.serial)}</small>` : ''}</td><td class="right">${number(i.qty)}</td><td class="right">${money(i.price)}</td><td class="right">${money(Math.round(Number(i.qty)*Number(i.price)*100)/100)}</td></tr>`).join('')}</tbody></table><section class="invoice-bottom"><div class="invoice-payment-info"><span class="invoice-eyebrow">RÈGLEMENT</span><p>Devise : Ariary (Ar)</p>${modes.length ? `<p>${esc(modes.join(' · '))}</p>` : '<p>Aucun encaissement enregistré</p>'}${o.actor_name ? `<p>Établie par ${esc(o.actor_name)}</p>` : ''}</div><div class="invoice-total"><div><span>Sous-total</span><span>${money(o.subtotal)}</span></div>${Number(o.discount)>0 ? `<div><span>Remise</span><span>− ${money(o.discount)}</span></div>` : ''}${Number(o.delivery)>0 ? `<div><span>Livraison</span><span>${money(o.delivery)}</span></div>` : ''}<div class="grand"><strong>Total</strong><strong>${money(o.total)}</strong></div><div><span>Reçu net</span><span>${money(o.paid)}</span></div><div class="invoice-due"><strong>Reste à payer</strong><strong>${money(due)}</strong></div></div></section>${cancelled ? '<div class="invoice-cancellation">Facture annulée — ne constitue pas une demande de paiement.</div>' : ''}${invoiceNote ? `<section class="invoice-notes"><span class="invoice-eyebrow">NOTES</span><p class="invoice-note">${esc(invoiceNote)}</p></section>` : ''}${documentSections}<footer class="invoice-footer">${doc.footer ? `<p class="invoice-note">${esc(doc.footer)}</p>` : ''}<span>${esc(companyName)} · ${esc(no(o))}</span></footer></article>`;
+  return `<article class="invoice a5-invoice ${cancelled ? 'invoice-cancelled' : ''}"><header class="invoice-head"><div class="invoice-brand">${companyLogo(company) ? `<img class="invoice-logo" src="${companyLogo(company)}" alt="Logo de ${esc(companyName)}">` : ''}<div><h2>${esc(companyName)}</h2>${company.address ? `<p>${esc(company.address)}</p>` : ''}${company.phone ? `<p>Tél. ${esc(company.phone)}</p>` : ''}${[doc.email,doc.website,doc.registration,doc.header].filter(Boolean).map(v=>`<p class="invoice-note">${esc(v)}</p>`).join('')}</div></div><div class="invoice-reference"><span class="invoice-eyebrow">FACTURE</span><strong>${esc(no(o))}</strong><p>${date(o.created_at)}</p><span class="invoice-state">${status}</span></div></header><section class="invoice-client"><div><span class="invoice-eyebrow">FACTURÉ À</span><strong>${esc(o.client)}</strong>${o.phone ? `<p>Tél. ${esc(o.phone)}</p>` : ''}${o.address ? `<p>${esc(o.address)}</p>` : ''}</div><div class="invoice-delivery"><span class="invoice-eyebrow">LIVRAISON</span><strong>${cancelled ? 'Vente annulée' : o.fulfillment === 'delivered' ? 'Articles remis au client' : 'À livrer · stock réservé'}</strong>${o.scheduled_at ? `<p>Prévue : ${date(o.scheduled_at)}</p>` : ''}${o.delivered_at ? `<p>${date(o.delivered_at)}</p>` : ''}</div></section><table class="invoice-lines"><thead><tr><th scope="col">Désignation</th><th scope="col" class="right">Qté</th><th scope="col" class="right">Prix unitaire</th><th scope="col" class="right">Montant</th></tr></thead><tbody>${o.items.map(i => `<tr><td><strong>${esc(i.name)}</strong>${i.sku ? `<small>Réf. ${esc(i.sku)}</small>` : ''}${i.serial ? `<small>S/N ${esc(i.serial)}</small>` : ''}</td><td class="right">${number(i.qty)}</td><td class="right">${money(i.price)}</td><td class="right">${money(Math.round(Number(i.qty)*Number(i.price)*100)/100)}</td></tr>`).join('')}</tbody></table><section class="invoice-bottom"><div class="invoice-payment-info"><span class="invoice-eyebrow">RÈGLEMENT</span><p>Devise : Ariary (Ar)</p>${modes.length ? `<p>${esc(modes.join(' · '))}</p>` : '<p>Aucun encaissement enregistré</p>'}${o.actor_name ? `<p>Établie par ${esc(o.actor_name)}</p>` : ''}</div><div class="invoice-total"><div><span>Sous-total</span><span>${money(o.subtotal)}</span></div>${Number(o.discount)>0 ? `<div><span>Remise</span><span>− ${money(o.discount)}</span></div>` : ''}${(o.fees||[]).length ? o.fees.map(f => `<div><span>${esc(f.label)}</span><span>${money(f.amount)}</span></div>`).join('') : Number(o.delivery)>0 ? `<div><span>Livraison</span><span>${money(o.delivery)}</span></div>` : ''}<div class="grand"><strong>Total</strong><strong>${money(o.total)}</strong></div><div><span>Reçu net</span><span>${money(o.paid)}</span></div><div class="invoice-due"><strong>Reste à payer</strong><strong>${money(due)}</strong></div></div></section>${cancelled ? '<div class="invoice-cancellation">Facture annulée — ne constitue pas une demande de paiement.</div>' : ''}${invoiceNote ? `<section class="invoice-notes"><span class="invoice-eyebrow">NOTES</span><p class="invoice-note">${esc(invoiceNote)}</p></section>` : ''}${documentSections}<footer class="invoice-footer">${doc.footer ? `<p class="invoice-note">${esc(doc.footer)}</p>` : ''}<span>${esc(companyName)} · ${esc(no(o))}</span></footer></article>`;
 }
 
 function cashSummary() {
@@ -2046,6 +2178,7 @@ const clickActions = {
     if (['deliveries','courier','online'].includes(next)) await loadBoard();
     else if (next === 'movements') await refresh();
     else if (next === 'orders') await loadSales();
+    else if (next === 'cancelled') await loadAudit();
     else if (['dashboard','profits'].includes(next) && admin()) await loadProfit();
     $("#main-content")?.focus({ preventScroll: true });
     if (next === "finance" && db && page === "finance") {
@@ -2157,7 +2290,7 @@ const clickActions = {
       ),
     );
   },
-  "cancel-order": (b) => cancelForm(b.dataset.id),
+  "cancel-order": (b) => cancelRefundForm(b.dataset.id),
   invoice: (b) => clickActions.print(b),
   async print(b) {
     const o = await loadOrder(b.dataset.id);
@@ -2453,7 +2586,10 @@ const forms = {
   "cancel-form"(f) {
     const d = Object.fromEntries(new FormData(f));
     d.confirmed = f.elements.confirmed.checked;
-    return save("cancel", d);
+    if (!d.category) throw new Error("Choisissez le motif d’annulation.");
+    if ((d.reason || "").trim().length < 3) throw new Error("Le détail du motif est obligatoire.");
+    if (d.refund !== undefined && (Number(d.refund) < 0 || Number(d.refund) > Number(f.elements.refund.max))) throw new Error("Montant remboursé invalide.");
+    return save("cancel", d, async () => { notify("Commande annulée" + (Number(d.refund) > 0 ? " et remboursement enregistré." : ".")); if (page === "cancelled") await loadAudit(); });
   },
   "archive-form": (f) => save("archive", Object.fromEntries(new FormData(f))),
   "contact-form": (f) => save("contact", Object.fromEntries(new FormData(f))),
@@ -2569,9 +2705,12 @@ document.addEventListener("input", (e) => {
   const t = e.target;
   if(t.closest('#pos-customer-form'))capturePosCustomer(t.closest('form'));
   if(t.id==='pos-search'){posQuery=t.value;posLimit=48;$('#pos-products').innerHTML=posProducts();}
+  if(t.dataset.feeLabel!==undefined){onlineFees[Number(t.dataset.feeLabel)].label=t.value;}
+  if(t.dataset.feeAmount!==undefined||t.dataset.onlineDiscount!==undefined){if(t.dataset.feeAmount!==undefined)onlineFees[Number(t.dataset.feeAmount)].amount=t.value;else onlineDiscount.value=t.value;const el=$('#online-totals');if(el)el.outerHTML=onlineTotalsHtml();}
+  if(t.id==='audit-search'){auditQuery=t.value;const ui=keepUi();$('#view').innerHTML=views.cancelled();restoreUi(ui);}
   if(t.id==='online-search'){onlineQuery=t.value;onlineLimit=48;$('#online-products').innerHTML=onlineProducts();}
   if(t.id==='delivery-search'){deliverySearch=t.value;const pos=t.selectionStart;$('#view').innerHTML=views.deliveries();const n=$('#delivery-search');if(n){n.focus();n.setSelectionRange(pos,pos);}}
-  if(t.closest('#online-order-form')){captureOnline();if(t.name==='delivery'){const sm=$('#online-summary');if(sm)sm.outerHTML=onlineSummaryHtml();}}
+  if(t.closest('#online-order-form'))captureOnline();
   if(t.closest('#pos-checkout-form')){if(t.name==='paid')t.closest('form').dataset.partial='1';if(['discount','delivery'].includes(t.name))checkoutTotal(true);}
   if (t.id === "profit-product-search") { profitSearch=t.value; profitExpanded=false; $("#profit-product-results").innerHTML=profitProductRows(); }
   if (t.id === "search-products") {
@@ -2619,6 +2758,7 @@ document.addEventListener("change", (e) => {
   }
   if(t.id==='profit-product-sort') { profitSort=t.value; $('#profit-product-results').innerHTML=profitProductRows(); }
   if(t.dataset.onlineQty){captureOnline();const i=onlineCart.find(x=>x.id===t.dataset.onlineQty),p=getP(t.dataset.onlineQty),q=Number(t.value);if(i&&p){if(Number.isInteger(q)&&q>=1&&q<=p.qty-p.reserved)i.qty=q;else notify('Quantité invalide ou stock disponible insuffisant.',true);}updateOnline();}
+  if(t.dataset.onlineDiscountType!==undefined){onlineDiscount.type=t.value;const el=$('#online-totals');if(el)el.outerHTML=onlineTotalsHtml();}
   if(t.closest('#online-order-form')&&['parcel','payment','region'].includes(t.name)){captureOnline();if(t.name==='parcel'&&onlineCustomer.parcel==='no')onlineCustomer.region='';refreshOnlineModal();}
   if(t.dataset.posQty){try{posQuantity(t.dataset.posQty,Number(t.value));}catch(e){notify(errorText(e),true);updatePos();}}
   if(t.closest('#pos-customer-form')){
