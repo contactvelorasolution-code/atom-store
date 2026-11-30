@@ -1,7 +1,7 @@
 // Preserve brands/model references while translating common product vocabulary.
 export function englishImageKeywords(name,category='') {
  let q=String(name||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'');
- const phrases=[[/\b(clavier sans fil)\b/gi,'wireless keyboard'],[/\b(souris sans fil)\b/gi,'wireless mouse'],[/\b(disque dur externe)\b/gi,'external hard drive'],[/\b(disque dur)\b/gi,'hard drive'],[/\b(carte m[eé]moire)\b/gi,'memory card'],[/\b(carte graphique)\b/gi,'graphics card'],[/\b(ordinateur portable)\b/gi,'laptop'],[/\b(cl[eé] usb)\b/gi,'USB flash drive'],[/\b(casque audio)\b/gi,'headphones'],[/\b(sans fil)\b/gi,'wireless'],[/\b(clavier)\b/gi,'keyboard'],[/\b(souris)\b/gi,'mouse'],[/\b([eé]cran)\b/gi,'monitor'],[/\b(chargeur)\b/gi,'charger'],[/\b(adaptateur)\b/gi,'adapter'],[/\b(convertisseur)\b/gi,'converter'],[/\b(c[aâ]ble)\b/gi,'cable'],[/\b([eé]couteurs)\b/gi,'earphones'],[/\b(enceinte)\b/gi,'speaker'],[/\b(imprimante)\b/gi,'printer'],[/\b(ventilateur)\b/gi,'fan'],[/\b(alimentation)\b/gi,'power supply'],[/\b(m[eé]moire vive)\b/gi,'RAM'],[/\b(occasion)\b/gi,''],[/\b(neuf|neuve)\b/gi,''],[/\b(t[eé]l[eé]phones?)\b/gi,'smartphone'],[/\b(ordinateurs?)\b/gi,'computer'],[/\b(accessoires?)\b/gi,'accessory'],[/\b(avec)\b/gi,'with'],[/\b(pour)\b/gi,'for']];
+ const phrases=[[/\b(rehausseurs?)\b/gi,'laptop riser stand'],[/\b(support (pc|ordinateur) portable)\b/gi,'laptop stand'],[/\b(refroidisseur|ventilateur pc portable)\b/gi,'laptop cooling pad'],[/\b(multiprises?)\b/gi,'power strip'],[/\b(rallonges?)\b/gi,'extension cord'],[/\b(batterie externe)\b/gi,'power bank'],[/\b(tapis de souris)\b/gi,'mouse pad'],[/\b(manettes?)\b/gi,'gamepad controller'],[/\b(montre connect[eé]e)\b/gi,'smartwatch'],[/\b(tablettes?)\b/gi,'tablet'],[/\b(onduleurs?)\b/gi,'UPS'],[/\b(st[ae]bilisateur|r[eé]gulateur)\b/gi,'voltage stabilizer'],[/\b(projecteur|vid[eé]oprojecteur)\b/gi,'projector'],[/\b(t[eé]l[eé]commande)\b/gi,'remote control'],[/\b(sacoches?)\b/gi,'laptop bag'],[/\b(housses?)\b/gi,'sleeve'],[/\b(lampes?)\b/gi,'lamp'],[/\b(cartouches?)\b/gi,'ink cartridge'],[/\b(pliable)\b/gi,'foldable'],[/\b(r[eé]glable)\b/gi,'adjustable'],[/\b(lumineux)\b/gi,'LED'],[/\b(clavier sans fil)\b/gi,'wireless keyboard'],[/\b(souris sans fil)\b/gi,'wireless mouse'],[/\b(disque dur externe)\b/gi,'external hard drive'],[/\b(disque dur)\b/gi,'hard drive'],[/\b(carte m[eé]moire)\b/gi,'memory card'],[/\b(carte graphique)\b/gi,'graphics card'],[/\b(ordinateur portable)\b/gi,'laptop'],[/\b(cl[eé] usb)\b/gi,'USB flash drive'],[/\b(casque audio)\b/gi,'headphones'],[/\b(sans fil)\b/gi,'wireless'],[/\b(clavier)\b/gi,'keyboard'],[/\b(souris)\b/gi,'mouse'],[/\b([eé]cran)\b/gi,'monitor'],[/\b(chargeur)\b/gi,'charger'],[/\b(adaptateur)\b/gi,'adapter'],[/\b(convertisseur)\b/gi,'converter'],[/\b(c[aâ]ble)\b/gi,'cable'],[/\b([eé]couteurs)\b/gi,'earphones'],[/\b(enceinte)\b/gi,'speaker'],[/\b(imprimante)\b/gi,'printer'],[/\b(ventilateur)\b/gi,'fan'],[/\b(alimentation)\b/gi,'power supply'],[/\b(m[eé]moire vive)\b/gi,'RAM'],[/\b(occasion)\b/gi,''],[/\b(neuf|neuve)\b/gi,''],[/\b(t[eé]l[eé]phones?)\b/gi,'smartphone'],[/\b(ordinateurs?)\b/gi,'computer'],[/\b(accessoires?)\b/gi,'accessory'],[/\b(avec)\b/gi,'with'],[/\b(pour)\b/gi,'for']];
  for(const [pattern,value] of phrases)q=q.replace(pattern,value);
  if(q.trim().length<3)q=String(category||'computer accessory');
  return q.replace(/\s+/g,' ').trim().slice(0,250);
@@ -36,6 +36,9 @@ export function matchText(v) {
 }
 // Accessory / non-product words: rejected unless the product itself is one of them.
 const NOISE = ['case', 'cover', 'coque', 'etui', 'housse', 'protector', 'protection', 'tempered', 'glass', 'verre', 'skin', 'sticker', 'strap', 'bracelet', 'charger', 'chargeur', 'cable', 'box', 'packaging', 'manual', 'repair', 'replacement', 'parts', 'battery', 'batterie', 'keyboard', 'mouse', 'logo', 'icon', 'vector', 'clipart', 'illustration', 'drawing', 'render', 'mockup', 'template', 'wallpaper', 'vs', 'comparison', 'teardown', 'disassembly', 'unboxing', 'review', 'video', 'youtube', 'dock', 'stand', 'holder', 'support', 'lot', 'bundle', 'kit', 'spare', 'motherboard', 'screen', 'lcd', 'ecran', 'hinge', 'fan', 'adapter', 'adaptateur'];
+// French → English word equivalents accepted when matching result titles.
+const WORDS = {rehausseur:['riser','stand','raiser','elevator'],rehausseurs:['riser','stand'],support:['stand','holder','mount','support'],sacoche:['bag','case'],housse:['sleeve','case','cover'],chargeur:['charger','adapter','adaptor'],cable:['cable','cord'],ecouteurs:['earphones','earbuds','headphones'],ecouteur:['earphone','earbud'],casque:['headset','headphones','helmet'],clavier:['keyboard'],souris:['mouse'],ecran:['monitor','screen','display'],moniteur:['monitor','display'],ordinateur:['computer','pc','laptop'],portable:['laptop','notebook','portable'],batterie:['battery','power'],multiprise:['strip','power'],rallonge:['extension','cord'],lampe:['lamp','light'],enceinte:['speaker'],tapis:['pad','mat'],manette:['controller','gamepad'],refroidisseur:['cooler','cooling'],ventilateur:['fan','cooling'],adaptateur:['adapter','adaptor'],convertisseur:['converter','adapter'],cle:['flash','drive','stick','key'],disque:['drive','disk'],dur:['hard'],imprimante:['printer'],cartouche:['cartridge'],encre:['ink'],montre:['watch'],tablette:['tablet'],telephone:['phone','smartphone'],pochette:['pouch','case'],verre:['glass'],trempe:['tempered'],pliable:['foldable','folding'],reglable:['adjustable'],aluminium:['aluminum','aluminium'],fil:['wireless','cord'],filaire:['wired'],lumineux:['led','rgb','light'],micro:['microphone','mic'],projecteur:['projector'],telecommande:['remote'],ampoule:['bulb'],onduleur:['ups'],regulateur:['stabilizer','regulator'],stabilisateur:['stabilizer'],memoire:['memory'],carte:['card'],graphique:['graphics'],alimentation:['power','supply'],boitier:['case','enclosure'],station:['station','dock'],sac:['bag','backpack'],dos:['backpack'],haut:['speaker'],parleur:['speaker'],routeur:['router'],repeteur:['repeater','extender']};
+const COLORS = new Set('noir noire blanc blanche rouge bleu bleue vert verte gris grise rose argent dore jaune violet orange black white red blue green grey gray pink silver gold yellow purple'.split(' '));
 const SPEC = /^(\d+(gb|tb|mb|mah|w|hz|mm|cm|inch|v|a|m|th|nd|rd|gen)|i[3579]|r[3579]|[3-9]g)$/;
 const SPEC_RAW = /\b\d+([.,]\d+)?\s*(go|gb|to|tb|mo|mb|mah|w|hz|mm|cm|"|pouces?|inch)\b/gi;
 const SHOPS = /(amazon|ebay|aliexpress|alibaba|jumia|bestbuy|walmart|newegg|bhphotovideo|currys|fnac|darty|boulanger|cdiscount|ldlc|materiel\.net|rueducommerce|samsung|apple|lenovo|hp\.com|dell|asus|acer|msi|logitech|xiaomi|mi\.com|huawei|sony|jbl|anker|ugreen|tp-link|tecno|infinix|oppo|realme|gsmarena|backmarket|target|argos|carrefour|auchan|leclerc)/;
@@ -48,11 +51,12 @@ export function productTerms(product) {
  const tokens = name.split(' ');
  const specs = [...new Set(tokens.filter(w => SPEC.test(w)))];
  const models = [...new Set(tokens.filter(w => /\d/.test(w) && !SPEC.test(w) && (w.length >= 2 || /^\d$/.test(w) && tokens.length <= 4)))];
- const plain = [...new Set(name.split(' ').filter(w => !/\d/.test(w) && w.length >= 3 && !STOP.has(w)))];
+ const plain = [...new Set(name.split(' ').filter(w => !/\d/.test(w) && w.length >= 3 && !STOP.has(w) && !COLORS.has(w)))];
+ const alts = Object.fromEntries(plain.map(w => [w, [w, ...(WORDS[w] || [])]]));
  const brand = name.split(' ').find(w => w.length >= 2 && !/^\d+$/.test(w) && !STOP.has(w)) || '';
  const skuOk = sku.length >= 4 && /[a-z]/.test(sku) && /\d/.test(sku) && !/[0-9a-f]{8} [0-9a-f]{4}/.test(sku) && !/^ref \d+$/.test(sku);
- const own = new Set(`${name} ${english} ${category}`.split(' '));
- return { name, english, words, models, specs, plain, brand, sku: skuOk ? sku : '', category, noise: NOISE.filter(n => !own.has(n)) };
+ const own = new Set([...`${name} ${english} ${category}`.split(' '), ...Object.values(alts).flat()]);
+ return { name, english, words, models, specs, plain, alts, brand, sku: skuOk ? sku : '', category, noise: NOISE.filter(n => !own.has(n)) };
 }
 /** Search queries, most precise first: exact name (+ reference), then name + English product type. */
 export function exactImageQueries(product) {
@@ -66,6 +70,7 @@ export function exactImageQueries(product) {
   `${base}${ref}`,
   `${base}${ref} ${cat}`.trim(),
   `${type} product white background`,
+  raw,
  ].map(q => q.replace(/\s+/g, ' ').trim().slice(0, 300)))];
 }
 /** Score one search result against the product. Higher is better; < 0 means "not this product". */
@@ -78,16 +83,21 @@ export function scoreImageCandidate(product, candidate, terms = productTerms(pro
  let score = 0, missingModels = 0;
  for (const m of terms.models) { if (has(m)) score += 4; else { missingModels++; score -= 6; } }
  for (const sp of terms.specs) score += has(sp) ? 2 : -1;
- const plainHits = terms.plain.filter(has).length;
+ const hitWord = w => (terms.alts?.[w] || [w]).some(has);
+ const plainHits = terms.plain.filter(hitWord).length;
+ // The product type (rehausseur, souris, chargeur…) must match when the name contains one.
+ const types = terms.plain.filter(w => WORDS[w]);
+ const typeOk = !types.length || (terms.models.length ? types.some(hitWord) : types.every(hitWord));
  score += plainHits * 1.5;
- if (terms.brand && has(terms.brand)) score += 2;
+ if (terms.brand && !terms.plain.includes(terms.brand) && has(terms.brand)) score += 2;
  if (terms.sku && glued.includes(terms.sku.replace(/ /g, ''))) score += 8;
  if (terms.words.length && terms.words.filter(has).length / terms.words.length >= .8) score += 3;
  const noisy = terms.noise.some(n => hay.includes(' ' + n + ' '));
  if (noisy) score -= 8;
  if (SHOPS.test(page)) score += 1.5;
  if (/white background|fond blanc|isolated|png/.test(hay)) score += .5;
- const strong = !noisy && missingModels === 0 && (terms.models.length > 0 || plainHits >= Math.min(2, terms.plain.length)) && score > 0;
+ // Without a model reference, at least half of the descriptive words (French or English) must match.
+ const strong = !noisy && typeOk && missingModels === 0 && (terms.models.length > 0 ? plainHits >= Math.min(1, terms.plain.length) : plainHits >= Math.max(1, Math.ceil(terms.plain.length / 2))) && score > 0;
  return { score, strong };
 }
 const entity = s => s.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');

@@ -74,7 +74,7 @@ Deno.serve(async (req: Request) => {
       email.length > 254 ||
       !name ||
       name.length > 100 ||
-      !["admin", "gestionnaire", "vendeur"].includes(role) ||
+      !["admin", "gestionnaire", "vendeur", "livreur"].includes(role) ||
       !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
         request,
       )

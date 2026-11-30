@@ -181,3 +181,13 @@ Appliquer `UPDATE_PRODUCT_IMAGES.sql` et déployer `supabase/functions/product-i
 
 ### Source Bing Images
 La recherche utilise le service de vignettes Bing par requête, comme le projet `podowski261/stockflow` : `https://tse1.mm.bing.net/th?q=...`. Elle ne lit pas le HTML de Bing Images et ne nécessite aucune clé. Les mots français sont traduits, les références exactes conservées et le type de produit anglais ajouté (laptop, USB hub, keyboard, mouse…). Le rafraîchissement utilise des variantes. Les photos restent contrôlées pour un fond blanc et stockées dans Supabase Storage. L’upload manuel et « Ouvrir Bing Images » restent disponibles. Les droits restent définis par le site source ; Bing ne fournit pas une licence générale de réutilisation. Déployer `product-image` avec la dépendance `src/image-keywords.js`, puis appliquer `UPDATE_BING_IMAGES.sql` après `UPDATE_PRODUCT_IMAGES.sql`.
+
+## Commandes en ligne, livreurs et colis régionaux
+
+Migration `supabase/UPDATE_ONLINE_DELIVERIES.sql` (additive, rejouable) : rôle « Livreur », suivi des livraisons sur les ventes, régions de Madagascar avec délais estimés depuis Antananarivo (table `atom_private.regions`, modifiable en SQL), remises d’espèces des livreurs. Redéployer aussi `team-admin` (rôle livreur accepté).
+
+- **Commande en ligne** (Ventes › Commande en ligne) : produits disponibles, panier, client, adresse, horaire facultatif, « Déjà payé » ou « Payé à la livraison », livraison à domicile ou colis vers une région. Le stock est réservé à la création.
+- **Livraisons** : onglets À assigner, En cours, Colis & accusés, Échecs, Terminées, Livreurs & encaissements, avec rappels (à assigner, retards, colis dont l’arrivée estimée est dépassée sans accusé, livraisons annulées par le livreur, espèces non remises).
+- **Livreur** : créer le compte dans Paramètres › Équipe avec le rôle « Livreur ». Il ne voit que ses livraisons : démarrer, livrée (encaissement), reporter (nouvelle date), annuler (motif obligatoire), colis remis au transporteur. Il n’a accès ni au catalogue, ni aux clients, ni aux ventes.
+- **Colis régional** : expédié (transporteur, n° de suivi) puis l’administrateur valide l’accusé de réception ; le stock sort à ce moment-là.
+- **Espèces des livreurs** : montant encaissé en espèces par chaque livreur moins les remises enregistrées par l’administrateur.
