@@ -13,7 +13,7 @@ import "./auth.css";
 import "./filters.css";
 import "./pos.css";
 import "./replica.css";
-import {englishImageKeywords,productImageQuery} from "./image-keywords.js";
+import {englishImageKeywords,productImageQuery,exactImageQueries} from "./image-keywords.js";
 
 const paths = {
   moon: "M20 14a8 8 0 0 1-10-10A9 9 0 1 0 20 14Z",
@@ -947,11 +947,12 @@ async function imageApi(body) {
 }
 function photoHistoryKey(product) { return 'atom-photo-history-'+session.user.id+'-'+(product.id||[product.name,product.category,product.sku].join('|')); }
 function readPhotoHistory(product) {try{return JSON.parse(sessionStorage.getItem(photoHistoryKey(product))||'{"next":0,"seen":[]}');}catch{return {next:0,seen:[]};}}
-async function findProductPhoto(product) {
+async function findProductPhoto(product, requireExact = false) {
  if(!admin())throw new Error('Administrateur requis.');
  const history=readPhotoHistory(product),start=Math.max(Number(history.next)||0,product._variant||0);
- const {candidates,message}=await imageApi({name:product.name,category:product.category,sku:product.sku,variant:start});
+ const {candidates,message,models}=await imageApi({name:product.name,category:product.category,sku:product.sku,variant:start});
  if(!candidates?.length)throw new Error(message||'Aucune autre photo disponible.');
+ if(requireExact&&!candidates.some(c=>c.exact))throw new Error(`Aucune photo correspondant exactement au modèle${models?.length?' ('+models.join(', ')+')':''}. Précisez la marque et le modèle dans le nom.`);
  const {whiteProductPhoto,productPhotoSignature,sameProductPhoto}=await import('./product-images.js');
  const previous=[...(history.seen||[])];
  if(product.photo){
@@ -959,23 +960,37 @@ async function findProductPhoto(product) {
   if(product.photo.startsWith('products/')){const {data,error}=await client.storage.from('product-photos').createSignedUrl(product.photo,3600);if(error)throw error;source=data.signedUrl;}
   previous.push(await productPhotoSignature(source));
  }
- const failures=[];let duplicates=0;
+ const failures=[];let duplicates=0,fallback=null;
+ const credit=c=>({source:c.source,author:c.author,license:c.license,license_url:c.license_url,title:c.title,query:c.query});
+ const remember=(c,signature)=>{try{sessionStorage.setItem(photoHistoryKey(product),JSON.stringify({next:(c.variant??start)+1,seen:[...previous,signature].slice(-40)}));}catch{}};
  for(const candidate of candidates){
-  let stage='Téléchargement Bing';
+  if(requireExact&&!candidate.exact)continue;
+  let stage='Téléchargement';
   try{
-   const image=await imageApi({action:'download',url:candidate.url});stage='Traitement de la photo';
-   const dataUri=await whiteProductPhoto(image.data_uri),signature=await productPhotoSignature(dataUri);
+   let image;
+   try{image=await imageApi({action:'download',url:candidate.url});}
+   catch(e){if(!candidate.alt)throw e;image=await imageApi({action:'download',url:candidate.alt});}
+   stage='Traitement de la photo';
+   let dataUri;
+   try{dataUri=await whiteProductPhoto(image.data_uri);}
+   catch(e){
+    // An exact match on a non-white background is kept as a fallback rather than replaced by a wrong product.
+    if(candidate.exact&&!fallback){const fit=await whiteProductPhoto(image.data_uri,false),sig=await productPhotoSignature(fit);if(!previous.some(p=>sameProductPhoto(p,sig)))fallback={dataUri:fit,signature:sig,candidate};}
+    throw e;
+   }
+   const signature=await productPhotoSignature(dataUri);
    if(previous.some(p=>sameProductPhoto(p,signature))){duplicates++;continue;}
-   try{sessionStorage.setItem(photoHistoryKey(product),JSON.stringify({next:(candidate.variant??start)+1,seen:[...previous,signature].slice(-40)}));}catch{}
-   return {dataUri,credit:{source:candidate.source,author:candidate.author,license:candidate.license,license_url:candidate.license_url,title:candidate.title,query:candidate.query}};
+   remember(candidate,signature);
+   return {dataUri,exact:!!candidate.exact,credit:credit(candidate)};
   }catch(e){failures.push(stage+' : '+errorText(e));}
  }
+ if(fallback){remember(fallback.candidate,fallback.signature);return {dataUri:fallback.dataUri,exact:true,credit:credit(fallback.candidate)};}
  try{sessionStorage.setItem(photoHistoryKey(product),JSON.stringify({next:start+candidates.length,seen:previous.slice(-40)}));}catch{}
- if(duplicates)throw new Error('Bing propose les mêmes photos. Aucune autre photo différente trouvée : la photo actuelle est conservée.');
- throw new Error([...new Set(failures)].join(' · ')||'Aucune autre photo sur fond blanc.');
+ if(duplicates)throw new Error('Les photos trouvées sont identiques à la photo actuelle : elle est conservée.');
+ throw new Error([...new Set(failures)].join(' · ')||'Aucune autre photo exploitable.');
 }
-async function storeFoundPhoto(product,id=null) {
- const uid=session?.user.id,result=await findProductPhoto(product);if(uid!==session?.user.id)throw new Error('Session modifiée.');
+async function storeFoundPhoto(product,id=null,requireExact=false) {
+ const uid=session?.user.id,result=await findProductPhoto(product,requireExact);if(uid!==session?.user.id)throw new Error('Session modifiée.');
  const path=await uploadPhoto(result.dataUri);
  const {error}=await client.rpc('atom_set_product_photo',{p_path:path,p_credit:result.credit,p_id:id,p_version:id?product.version:null});if(error)throw error;
  return {path,...result};
@@ -987,7 +1002,7 @@ async function fillMissingPhotos() {
  Object.assign(imageJob,{running:true,stop:false,total:list.length,done:0,success:0,failed:0,current:'',errors:[]});updateImageProgress();
  try{
  for(const id of list){if(imageJob.stop||uid!==session?.user.id)break;const p=getP(id);imageJob.current=p?.name||'';updateImageProgress();
-  try{if(!p||p.photo)continue;const found=await storeFoundPhoto({...p},id);p.photo=found.path;p.version++;await resolvePhotoUrls(db);imageJob.success++;}
+  try{if(!p||p.photo)continue;const found=await storeFoundPhoto({...p},id,true);p.photo=found.path;p.version++;await resolvePhotoUrls(db);imageJob.success++;}
   catch(e){imageJob.failed++;imageJob.errors.push(`${p?.name||id} : ${errorText(e)}`);}
   finally{imageJob.done++;updateImageProgress();}
   if(page==='products'&&!modal.open)$('#products-results').innerHTML=productResults();
@@ -1003,7 +1018,7 @@ async function searchFormPhoto() {
   if(fingerprint!==JSON.stringify({name:f.elements.name.value.trim(),category:f.elements.category.value,sku:f.elements.sku.value}))throw new Error('Le produit a changé pendant la recherche. Relancez-la.');
   f.elements.photo.value=found.path;f.elements.image.value='';if(f.elements.remove_photo)f.elements.remove_photo.checked=false;
   $('#product-photo-preview').innerHTML=`<img src="${found.dataUri}" width="160" height="120" alt="Photo trouvée pour le produit"><span>${esc(found.credit.author)} · ${esc(found.credit.license)}</span>`;
-  notify('Photo trouvée. Enregistrez la fiche pour la conserver.');
+  notify(found.exact?'Photo exacte trouvée. Enregistrez la fiche pour la conserver.':'Aucune photo exacte du modèle : photo approximative proposée.',!found.exact);
  }finally{setBusy(false);}
 }
 
@@ -1576,7 +1591,7 @@ async function resizePhoto(file) {
   return c.toDataURL("image/jpeg", 0.72);
 }
 const clickActions = {
-  'open-form-bing'(){const f=$('#product-form');if(!f)return;const q=productImageQuery({name:f.elements.name.value,category:f.elements.category.value},Number(f.dataset.photoVariant||0));if(q.length<3)throw new Error('Indiquez un nom de produit.');window.open('https://www.bing.com/images/search?q='+encodeURIComponent(q+' product white background'),'_blank','noopener,noreferrer');},
+  'open-form-bing'(){const f=$('#product-form');if(!f)return;const q=exactImageQueries({name:f.elements.name.value,category:f.elements.category.value,sku:f.elements.sku?.value||''})[0];if(q.length<3)throw new Error('Indiquez un nom de produit.');window.open('https://www.bing.com/images/search?q='+encodeURIComponent(q),'_blank','noopener,noreferrer');},
   'fill-product-photos':()=>fillMissingPhotos(),
   'stop-product-photos'(){imageJob.stop=true;updateImageProgress();},
   'search-form-photo':()=>searchFormPhoto(),
@@ -1600,7 +1615,7 @@ const clickActions = {
       const {data:revision,error:revisionError}=await client.rpc('atom_revision');
       // Only acknowledge an isolated photo-only revision. Concurrent business changes still synchronize.
       if(!revisionError&&Number(db.settings.revision)===previousRevision&&Number(revision)===previousRevision+1)db.settings.revision=Number(revision);
-      notify('Photo du produit mise à jour.');
+      notify(found.exact?'Photo exacte du produit mise à jour.':'Aucune photo exacte du modèle trouvée : photo approximative appliquée.',!found.exact);
     }finally{
       photoLoading.delete(p.id);b.disabled=false;b.classList.remove('is-loading');b.removeAttribute('aria-busy');updateSyncStatus();setTimeout(applyEvents,0);
     }
@@ -2085,7 +2100,7 @@ const forms = {
     }
     if (d.remove_photo) d.photo = "";
     if(!d.photo && !d.remove_photo && d.auto_photo && !(d.image instanceof File && d.image.size)) {
-      try { const found=await storeFoundPhoto({name:d.name,category:d.category,sku:d.sku});d.photo=found.path;f.elements.photo.value=d.photo; }
+      try { const found=await storeFoundPhoto({name:d.name,category:d.category,sku:d.sku},null,true);d.photo=found.path;f.elements.photo.value=d.photo; }
       catch(e){notify('Produit enregistré sans photo automatique : '+errorText(e),true);}
     }
     delete d.auto_photo;
