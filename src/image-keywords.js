@@ -148,17 +148,33 @@ const TOP_QUALIF = [[/m[eé]cani/i, 'mechanical'], [/sans.?fil|wireless|bluetoot
  [/\brgb\b/i, 'RGB'], [/type.?c|usb.?c/i, 'USB-C'], [/hdmi/i, 'HDMI'], [/\bvga\b/i, 'VGA'], [/rj45|ethernet/i, 'RJ45'], [/pliable|foldable/i, 'foldable'], [/r[eé]glable|adjustable/i, 'adjustable']];
 // "W519 L" → "W519L": a lone letter after digits belongs to the model reference.
 const compactModel = s => s.split(/\s+/).reduce((acc, t) => { if (acc.length && /^[A-Za-z]{1,2}$/.test(t) && /\d$/.test(acc[acc.length - 1])) acc[acc.length - 1] += t; else acc.push(t); return acc; }, []).join(' ');
+// French colour names → English (Bing indexes most product photos with English titles).
+const COLOR_EN = [[/^noir/i, 'black'], [/^blanc/i, 'white'], [/^gris fonc/i, 'dark grey'], [/^gris/i, 'grey'], [/^argent/i, 'silver'], [/^or rose|^rose gold/i, 'rose gold'],
+ [/^dor|^or\b|^gold/i, 'gold'], [/^bleu marine|^marine/i, 'navy blue'], [/^bleu/i, 'blue'], [/^rouge/i, 'red'], [/^rose/i, 'pink'], [/^vert/i, 'green'], [/^jaune/i, 'yellow'],
+ [/^orange/i, 'orange'], [/^violet|^mauve/i, 'purple'], [/^marron|^brun/i, 'brown'], [/^beige/i, 'beige'], [/^transparent/i, 'transparent'], [/^multi/i, 'multicolor']];
+export function colorKeyword(color) {
+ const c = String(color || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^\p{L}\p{N} -]/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 40);
+ if (!c) return '';
+ const hit = COLOR_EN.find(([re]) => re.test(c));
+ return hit ? hit[1] : c;
+}
 export function topImageQuery(product, variant = 0) {
  const clean = v => String(v || '').replace(/[^\p{L}\p{N}+.\-/ ]/gu, ' ').replace(/\s+/g, ' ').trim();
  // Specs (8 Go, 256 Go SSD, i5 8th…) drift towards other models: the first query keeps only the name.
- const name = compactModel(clean(product.name).replace(/\b\d+([.,]\d+)?\s*(go|gb|to|tb|mo|mb|ghz|mhz)\b/gi, ' ').replace(/\b(i[3579]|ryzen\s*[3579])(\s*[-–]?\s*\d{1,2}(th|e|[eè]me|gen)?)?\b/gi, ' ').replace(/\b(ram|ssd|hdd|emmc|neuf|neuve|occasion|reconditionn[ée]e?|original|origine)\b/gi, ' ').replace(/\s+/g, ' ').trim());
- const hay = `${product.name || ''} ${product.category || ''}`.toLowerCase(), low = name.toLowerCase(), v = Math.abs(variant || 0);
+ let name = compactModel(clean(product.name).replace(/\b\d+([.,]\d+)?\s*(go|gb|to|tb|mo|mb|ghz|mhz)\b/gi, ' ').replace(/\b(i[3579]|ryzen\s*[3579])(\s*[-–]?\s*\d{1,2}(th|e|[eè]me|gen)?)?\b/gi, ' ').replace(/\b(ram|ssd|hdd|emmc|neuf|neuve|occasion|reconditionn[ée]e?|original|origine)\b/gi, ' ').replace(/\s+/g, ' ').trim());
+ const hay = `${product.name || ''} ${product.category || ''}`.toLowerCase(), v = Math.abs(variant || 0);
  const kind = TOP_PC_KINDS.find(([re]) => re.test(hay));
+ // Generic products without a model reference (rehausseur, tapis, support…): every other query is fully in English.
+ const generic = !kind && !/\d/.test(name);
+ if (generic && v % 2 === 1) name = englishImageKeywords(name).replace(/\bPC\b/g, '').replace(/\s+/g, ' ').trim() || name;
+ const low = name.toLowerCase();
  let type = '';
  if (kind) type = kind[1][v % kind[1].length];
  else { const hit = TOP_TYPES.find(([re]) => re.test(hay)); type = hit ? hit[1] : ''; }
  if (type && type.toLowerCase().split(' ').every(w => low.includes(w))) type = '';
  const qual = kind ? [] : TOP_QUALIF.filter(([re]) => re.test(hay)).map(([, w]) => w).filter(w => !`${low} ${type.toLowerCase()}`.includes(w.toLowerCase()));
- const extra = kind ? '' : ['', ' product photo', ' white background', ' original'][v % 4];
- return `${name} ${qual.join(' ')} ${type}${extra}`.replace(/\s+/g, ' ').trim().slice(0, 300);
+ // The colour picks the right variant of the product (black / grey / silver stand…).
+ const color = colorKeyword(product.color), tint = color && !low.includes(color.toLowerCase()) ? ' ' + color : '';
+ const extra = kind ? '' : (generic ? ['', '', ' product', ' product'] : ['', ' product photo', ' product image', ' original'])[v % 4];
+ return `${name} ${qual.join(' ')} ${type}${tint}${extra}`.replace(/\s+/g, ' ').trim().slice(0, 300);
 }

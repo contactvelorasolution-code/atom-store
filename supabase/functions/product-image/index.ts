@@ -54,7 +54,7 @@ Deno.serve(async req=>{
   const u=publicImageUrl(String(b.url||''));if(!u)return reply(400,{error:'Source de photo invalide.'});
   try{return reply(200,{data_uri:await download(u)});}catch(e){return reply(422,{error:e instanceof Error?e.message:'Photo non exploitable.'});}
  }
- const product={name:plain(b.name).slice(0,200),category:plain(b.category).slice(0,100),sku:plain(b.sku).slice(0,100)};
+ const product={name:plain(b.name).slice(0,200),category:plain(b.category).slice(0,100),sku:plain(b.sku).slice(0,100),color:plain(b.color).slice(0,40)};
  if(product.name.length<3)return reply(400,{error:'Indiquez le nom précis du produit.'});
  const variant=Number.isInteger(b.variant)?Math.max(0,Math.min(10000,b.variant)):0;
  // 1. Real search results for precise queries, scored against name, model, reference and category.

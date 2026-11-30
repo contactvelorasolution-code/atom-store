@@ -13,7 +13,7 @@ import "./auth.css";
 import "./filters.css";
 import "./pos.css";
 import "./replica.css";
-import {englishImageKeywords,productImageQuery,exactImageQueries} from "./image-keywords.js";
+import {topImageQuery} from "./image-keywords.js";
 
 const paths = {
   moon: "M20 14a8 8 0 0 1-10-10A9 9 0 1 0 20 14Z",
@@ -200,6 +200,15 @@ const field = (label, name, value = "", type = "text", extra = "") => {
   const id = `field-${++fieldSequence}`;
   const input = `<input id="${id}" type="${type}" name="${name}" value="${esc(value)}" ${type === "number" && !extra.includes("inputmode=") ? 'inputmode="decimal"' : ""} ${extra}>`;
   return `<div class="form-field"><label for="${id}">${esc(label)}</label>${type === "password" ? `<span class="password-field">${input}<button type="button" data-action="toggle-password" aria-label="Afficher le mot de passe" aria-controls="${id}" aria-pressed="false">${ic("eye")}</button></span>` : input}</div>`;
+};
+/* Product colours: preset names with a swatch; any other name is accepted and shown with a neutral swatch. */
+const PRODUCT_COLORS = [["Noir","#16181a"],["Blanc","#ffffff"],["Gris","#8a8f94"],["Gris foncé","#4a4f55"],["Argent","#c9ccd1"],["Doré","#d4af37"],["Or rose","#e8b4a6"],["Bleu","#2563eb"],["Bleu marine","#1e2a4a"],["Rouge","#dc2626"],["Rose","#ec4899"],["Vert","#16a34a"],["Jaune","#eab308"],["Orange","#f97316"],["Violet","#7c3aed"],["Marron","#7c4a2d"],["Beige","#e7dcc4"],["Transparent",""],["Multicolore",""]];
+const colorHex = (name) => PRODUCT_COLORS.find(([n]) => n.toLowerCase() === String(name || "").trim().toLowerCase())?.[1] ?? null;
+const colorChip = (name, cls = "") => {
+  const n = String(name || "").trim();
+  if (!n) return "";
+  const hex = colorHex(n), multi = /multi/i.test(n), clear = /transparent/i.test(n);
+  return `<span class="color-chip ${cls}"><i class="${multi ? "multi" : clear ? "clear" : hex === null ? "other" : ""}" ${hex ? `style="background:${hex}"` : ""}></i>${esc(n)}</span>`;
 };
 const empty = (text, icon = "box") =>
   `<div class="empty">${ic(icon)}${esc(text)}</div>`;
@@ -1000,7 +1009,7 @@ function remindersHtml(){
 const onlineSubtotal=()=>onlineCart.reduce((s,i)=>s+Math.round(i.expected_price*100)*i.qty,0)/100;
 function onlineProducts(){
  const list=activeProducts().filter(p=>p.qty-p.reserved>0&&(!onlineCategory||p.category===onlineCategory)&&`${p.name} ${p.sku} ${p.category}`.toLowerCase().includes(onlineQuery.toLowerCase()));
- return `<div class="pos-product-grid">${list.slice(0,onlineLimit).map(p=>{const available=p.qty-p.reserved-(onlineCart.find(i=>i.id===p.id)?.qty||0);return `<button type="button" class="pos-product" data-action="online-add" data-id="${esc(p.id)}" ${available<=0?'disabled':''} aria-label="Ajouter ${esc(p.name)} au panier"><div class="pos-product-image">${safeImage(p.photo_url||p.photo)?`<img src="${safeImage(p.photo_url||p.photo)}" alt="" width="240" height="180" loading="lazy" decoding="async">`:ic('box')}<span>${Math.max(0,available)} disponible(s)</span></div><strong>${esc(p.name)}</strong><small>${esc(p.category||p.sku||'Produit')}</small><b>${money(p.sell)}</b><span class="pos-add-label">${ic('plus')} Ajouter au panier</span></button>`;}).join('')||empty('Aucun produit disponible ne correspond.','box')}</div>${list.length>onlineLimit?action('online-more','Afficher plus','down'):''}`;
+ return `<div class="pos-product-grid">${list.slice(0,onlineLimit).map(p=>{const available=p.qty-p.reserved-(onlineCart.find(i=>i.id===p.id)?.qty||0);return `<button type="button" class="pos-product" data-action="online-add" data-id="${esc(p.id)}" ${available<=0?'disabled':''} aria-label="Ajouter ${esc(p.name)} au panier"><div class="pos-product-image">${safeImage(p.photo_url||p.photo)?`<img src="${safeImage(p.photo_url||p.photo)}" alt="" width="240" height="180" loading="lazy" decoding="async">`:ic('box')}<span>${Math.max(0,available)} disponible(s)</span></div><strong>${esc(p.name)}</strong><small>${esc(p.category||p.sku||'Produit')}</small>${colorChip(p.color,'sm')}<b>${money(p.sell)}</b><span class="pos-add-label">${ic('plus')} Ajouter au panier</span></button>`;}).join('')||empty('Aucun produit disponible ne correspond.','box')}</div>${list.length>onlineLimit?action('online-more','Afficher plus','down'):''}`;
 }
 function onlineCustomerForm(){
  const c=onlineCustomer,parcel=c.parcel==='yes',r=regionOf(c.region),paid=c.payment==='paid';
@@ -1397,12 +1406,12 @@ async function imageApi(body) {
  if(error){let message='Recherche de photo indisponible.';try{message=(await error.context.json()).error||message;}catch{}throw new Error(message);}
  if(data?.error)throw new Error(data.error);return data;
 }
-function photoHistoryKey(product) { return 'atom-photo-history-'+session.user.id+'-'+(product.id||[product.name,product.category,product.sku].join('|')); }
+function photoHistoryKey(product) { return 'atom-photo-history-'+session.user.id+'-'+(product.id||[product.name,product.category,product.sku].join('|'))+(product.color?'|'+String(product.color).toLowerCase():''); }
 function readPhotoHistory(product) {try{return JSON.parse(sessionStorage.getItem(photoHistoryKey(product))||'{"next":0,"seen":[]}');}catch{return {next:0,seen:[]};}}
 async function findProductPhoto(product, requireExact = false) {
  if(!admin())throw new Error('Administrateur requis.');
  const history=readPhotoHistory(product),start=Math.max(Number(history.next)||0,product._variant||0);
- const {candidates,message,models}=await imageApi({name:product.name,category:product.category,sku:product.sku,variant:start});
+ const {candidates,message,models}=await imageApi({name:product.name,category:product.category,sku:product.sku,color:product.color||'',variant:start});
  if(!candidates?.length)throw new Error(message||'Aucune autre photo disponible.');
  if(requireExact&&!candidates.some(c=>c.exact))throw new Error(`Aucune photo correspondant exactement au modèle${models?.length?' ('+models.join(', ')+')':''}. Précisez la marque et le modèle dans le nom.`);
  const {whiteProductPhoto,productPhotoSignature,sameProductPhoto}=await import('./product-images.js');
@@ -1459,11 +1468,11 @@ async function fillMissingPhotos() {
 }
 async function searchFormPhoto() {
  const f=$('#product-form');if(!f||!admin())return;
- const product={name:f.elements.name.value.trim(),category:f.elements.category.value,sku:f.elements.sku.value};
+ const product={name:f.elements.name.value.trim(),category:f.elements.category.value,sku:f.elements.sku.value,color:f.elements.color?.value.trim()||''};
  if(product.name.length<3)throw new Error('Indiquez le nom précis du produit.');
  const fingerprint=JSON.stringify(product);setBusy(true);
  try{const found=await storeFoundPhoto({...product,id:f.elements.id.value||null,photo:f.elements.photo.value,_variant:Number(f.dataset.photoVariant||0)});if(!f.isConnected)return;f.dataset.photoVariant=String(Number(f.dataset.photoVariant||0)+1);
-  if(fingerprint!==JSON.stringify({name:f.elements.name.value.trim(),category:f.elements.category.value,sku:f.elements.sku.value}))throw new Error('Le produit a changé pendant la recherche. Relancez-la.');
+  if(fingerprint!==JSON.stringify({name:f.elements.name.value.trim(),category:f.elements.category.value,sku:f.elements.sku.value,color:f.elements.color?.value.trim()||''}))throw new Error('Le produit a changé pendant la recherche. Relancez-la.');
   f.elements.photo.value=found.path;f.elements.image.value='';if(f.elements.remove_photo)f.elements.remove_photo.checked=false;
   $('#product-photo-preview').innerHTML=`<img src="${found.dataUri}" width="160" height="120" alt="Photo trouvée pour le produit"><span>${esc(found.credit.author)} · ${esc(found.credit.license)}</span>`;
   notify(found.exact?'Photo exacte trouvée. Enregistrez la fiche pour la conserver.':'Aucune photo exacte du modèle : photo approximative proposée.',!found.exact);
@@ -1475,13 +1484,13 @@ function productResults() {
   const list = db.products.filter(
     (p) =>
       (filter === "archived" ? !p.active : p.active) &&
-      `${p.name} ${p.sku} ${p.category} ${p.serial} ${p.location}`
+      `${p.name} ${p.sku} ${p.category} ${p.serial} ${p.location} ${p.color||''}`
         .toLowerCase()
         .includes(q) &&
       (filter !== "low" || p.qty - p.reserved <= p.minimum) &&
       (filter !== "out" || p.qty - p.reserved === 0),
   );
-  return `<div class="counter">${list.length} produit(s)</div><div class="product-grid">${list.length ? list.slice(0,productLimit).map((p) => `<div class="product-photo-card"><button class="product" data-action="product-detail" data-id="${esc(p.id)}"><div class="product-top">${safeImage(p.photo_url || p.photo) ? `<img src="${safeImage(p.photo_url || p.photo)}" alt="" loading="lazy" decoding="async" width="240" height="150">` : ic("box")}${badge(p.active ? (p.qty - p.reserved <= 0 ? "Rupture" : p.qty - p.reserved <= p.minimum ? "Stock faible" : "Disponible") : "Archivé", p.qty - p.reserved <= p.minimum ? "warn" : "")}</div><div class="product-info"><div class="category">${esc(p.category || "Produit")}</div><h3>${esc(p.name)}</h3><small>${esc(p.sku || p.location || "Sans référence")}</small><div class="product-meta"><b>${money(p.sell)}</b><span>${number(p.qty - p.reserved)} dispo.<br>${number(p.reserved)} réservé(s)</span></div></div></button>${admin()&&p.active?action("auto-product-photo","","refresh",`data-id="${esc(p.id)}" aria-label="Rechercher une photo pour ${esc(p.name)}" title="Rechercher une photo sur Internet" ${photoLoading.has(p.id)?'disabled aria-busy="true"':''}`,`icon photo-refresh ${photoLoading.has(p.id)?'is-loading':''}`):""}</div>`).join("") : empty("Aucun produit ne correspond à votre recherche.")}</div>${list.length>productLimit?action("more-products","Afficher plus","down"):""}`;
+  return `<div class="counter">${list.length} produit(s)</div><div class="product-grid">${list.length ? list.slice(0,productLimit).map((p) => `<div class="product-photo-card"><button class="product" data-action="product-detail" data-id="${esc(p.id)}"><div class="product-top">${safeImage(p.photo_url || p.photo) ? `<img src="${safeImage(p.photo_url || p.photo)}" alt="" loading="lazy" decoding="async" width="240" height="150">` : ic("box")}${badge(p.active ? (p.qty - p.reserved <= 0 ? "Rupture" : p.qty - p.reserved <= p.minimum ? "Stock faible" : "Disponible") : "Archivé", p.qty - p.reserved <= p.minimum ? "warn" : "")}</div><div class="product-info"><div class="category">${esc(p.category || "Produit")}</div><h3>${esc(p.name)}</h3><small>${esc(p.sku || p.location || "Sans référence")}</small>${colorChip(p.color)}<div class="product-meta"><b>${money(p.sell)}</b><span>${number(p.qty - p.reserved)} dispo.<br>${number(p.reserved)} réservé(s)</span></div></div></button>${admin()&&p.active?action("auto-product-photo","","refresh",`data-id="${esc(p.id)}" aria-label="Rechercher une photo pour ${esc(p.name)}" title="Rechercher une photo sur Internet" ${photoLoading.has(p.id)?'disabled aria-busy="true"':''}`,`icon photo-refresh ${photoLoading.has(p.id)?'is-loading':''}`):""}</div>`).join("") : empty("Aucun produit ne correspond à votre recherche.")}</div>${list.length>productLimit?action("more-products","Afficher plus","down"):""}`;
 }
 function pager(type, total, offset) {
   return `<div class="pager">${action("paginate", "Précédent", "", `data-type="${type}" data-offset="${Math.max(0, offset - 100)}" ${offset === 0 ? "disabled" : ""}`)}<span>${Math.min(offset + 1, total)}–${Math.min(offset + 100, total)} / ${total}</span>${action("paginate", "Suivant", "", `data-type="${type}" data-offset="${offset + 100}" ${offset + 100 >= total ? "disabled" : ""}`)}</div>`;
@@ -1550,7 +1559,7 @@ function productDetail(id) {
   if (!p) return;
   openModal(
     p.name,
-    `<div class="muted">${esc(p.category)} ${p.sku ? "· " + esc(p.sku) : ""}</div><div class="detail-facts"><div><small>Physique</small><strong>${p.qty}</strong></div><div><small>Réservé</small><strong>${p.reserved}</strong></div><div><small>Disponible</small><strong>${p.qty - p.reserved}</strong></div></div><div class="list-row" style="padding-left:0;padding-right:0"><span class="muted">Prix de vente</span><strong>${money(p.sell)}</strong></div>${admin() ? `<div class="list-row" style="padding-left:0;padding-right:0"><span class="muted">Coût moyen</span><strong>${money(p.buy)}</strong></div>` : ""}<p class="record-meta" style="margin:14px 0">Emplacement : ${esc(p.location || "Non défini")}<br>N° série : ${esc(p.serial || "Non défini")}<br>Alerte à ${p.minimum} unité(s).</p>${stocker() && p.active ? `<div class="detail-actions">${action("stock", "Entrée", "down", `data-id="${esc(id)}" data-kind="receipt"`, "primary")}${action("stock", "Sortie", "up", `data-id="${esc(id)}" data-kind="out"`)}${action("stock", "Compter", "count", `data-id="${esc(id)}" data-kind="inventory"`)}</div>` : ""}${admin() ? `<div class="detail-actions">${action("edit-product", "Modifier", "settings", `data-id="${esc(id)}"`)}${action("archive", p.active ? "Archiver" : "Réactiver", "", `data-id="${esc(id)}"`)}</div>` : ""}`,
+    `<div class="muted">${esc(p.category)} ${p.sku ? "· " + esc(p.sku) : ""}</div>${p.color ? `<div class="detail-color">Couleur ${colorChip(p.color)}</div>` : ""}<div class="detail-facts"><div><small>Physique</small><strong>${p.qty}</strong></div><div><small>Réservé</small><strong>${p.reserved}</strong></div><div><small>Disponible</small><strong>${p.qty - p.reserved}</strong></div></div><div class="list-row" style="padding-left:0;padding-right:0"><span class="muted">Prix de vente</span><strong>${money(p.sell)}</strong></div>${admin() ? `<div class="list-row" style="padding-left:0;padding-right:0"><span class="muted">Coût moyen</span><strong>${money(p.buy)}</strong></div>` : ""}<p class="record-meta" style="margin:14px 0">Emplacement : ${esc(p.location || "Non défini")}<br>N° série : ${esc(p.serial || "Non défini")}<br>Alerte à ${p.minimum} unité(s).</p>${stocker() && p.active ? `<div class="detail-actions">${action("stock", "Entrée", "down", `data-id="${esc(id)}" data-kind="receipt"`, "primary")}${action("stock", "Sortie", "up", `data-id="${esc(id)}" data-kind="out"`)}${action("stock", "Compter", "count", `data-id="${esc(id)}" data-kind="inventory"`)}</div>` : ""}${admin() ? `<div class="detail-actions">${action("edit-product", "Modifier", "settings", `data-id="${esc(id)}"`)}${action("archive", p.active ? "Archiver" : "Réactiver", "", `data-id="${esc(id)}"`)}</div>` : ""}`,
   );
 }
 function productForm(id) {
@@ -1560,6 +1569,7 @@ function productForm(id) {
     category: "",
     location: "",
     serial: "",
+    color: "",
     buy: 0,
     sell: 0,
     minimum: 2,
@@ -1569,7 +1579,7 @@ function productForm(id) {
     id ? "Modifier le produit" : "Nouveau produit",
     form(
       "product-form",
-      `<input type="hidden" name="id" value="${esc(id || "")}"><input type="hidden" name="version" value="${p.version || 1}"><input type="hidden" name="photo" value="${esc(p.photo)}">${field("Nom du produit", "name", p.name, "text", 'required maxlength="200"')}<div class="form-row">${field("Référence / code-barres", "sku", p.sku, "text", 'maxlength="100"')}${field("Catégorie", "category", p.category, "text", 'list="categories" maxlength="100"')}</div><datalist id="categories">${[...new Set(db.products.map((x) => x.category).filter(Boolean))].map((c) => `<option value="${esc(c)}"></option>`).join("")}</datalist><div class="form-row">${field("Coût d’achat / moyen (Ar)", "buy", p.buy, "number", 'min="0" max="999999999" step="0.01" required')}${field("Prix de vente (Ar)", "sell", p.sell, "number", 'min="0" max="999999999" step="0.01" required')}</div><div class="form-row">${field("Emplacement", "location", p.location)}${field("Seuil d’alerte", "minimum", p.minimum, "number", 'min="0" max="100000000" step="1" required')}</div>${field("N° série (facultatif)", "serial", p.serial)}<label>Photo<input name="image" type="file" accept="image/jpeg,image/png,image/webp"></label><div class="photo-form-tools">${action("search-form-photo","Rechercher via Bing","search")}${action("open-form-bing","Ouvrir Bing Images","arrow")}</div><div id="product-photo-preview" class="product-photo-preview"></div>${!p.photo?'<label class="check"><input type="checkbox" name="auto_photo" checked>Rechercher automatiquement une photo si aucun fichier n’est choisi</label>':""}${p.photo ? '<label class="check"><input type="checkbox" name="remove_photo">Retirer la photo actuelle</label>' : ""}`,
+      `<input type="hidden" name="id" value="${esc(id || "")}"><input type="hidden" name="version" value="${p.version || 1}"><input type="hidden" name="photo" value="${esc(p.photo)}">${field("Nom du produit", "name", p.name, "text", 'required maxlength="200"')}<div class="form-row">${field("Référence / code-barres", "sku", p.sku, "text", 'maxlength="100"')}${field("Catégorie", "category", p.category, "text", 'list="categories" maxlength="100"')}</div><datalist id="categories">${[...new Set(db.products.map((x) => x.category).filter(Boolean))].map((c) => `<option value="${esc(c)}"></option>`).join("")}</datalist><div class="form-row">${field("Coût d’achat / moyen (Ar)", "buy", p.buy, "number", 'min="0" max="999999999" step="0.01" required')}${field("Prix de vente (Ar)", "sell", p.sell, "number", 'min="0" max="999999999" step="0.01" required')}</div><div class="form-row">${field("Emplacement", "location", p.location)}${field("Seuil d’alerte", "minimum", p.minimum, "number", 'min="0" max="100000000" step="1" required')}</div><div class="form-row">${field("N° série (facultatif)", "serial", p.serial)}${field("Couleur", "color", p.color || "", "text", 'list="product-colors" maxlength="40" placeholder="Ex. Noir, Gris, Argent…" autocomplete="off"')}</div><datalist id="product-colors">${[...new Set([...PRODUCT_COLORS.map(([n]) => n), ...db.products.map((x) => x.color).filter(Boolean)])].map((c) => `<option value="${esc(c)}"></option>`).join("")}</datalist><p class="form-hint">La couleur s’affiche sur la fiche et précise la recherche automatique de photo.</p><label>Photo<input name="image" type="file" accept="image/jpeg,image/png,image/webp"></label><div class="photo-form-tools">${action("search-form-photo","Rechercher via Bing","search")}${action("open-form-bing","Ouvrir Bing Images","arrow")}</div><div id="product-photo-preview" class="product-photo-preview"></div>${!p.photo?'<label class="check"><input type="checkbox" name="auto_photo" checked>Rechercher automatiquement une photo si aucun fichier n’est choisi</label>':""}${p.photo ? '<label class="check"><input type="checkbox" name="remove_photo">Retirer la photo actuelle</label>' : ""}`,
     ),
   );
 }
@@ -1613,8 +1623,8 @@ let posCustomer=newPosCustomer();
 let deliveryData=null,deliveryError='',deliveryRequest=0,deliveryOffset=0,deliveryStatus='reserved',deliveryQuery='';
 const cartSubtotal=()=>cart.reduce((s,i)=>s+Math.round(i.expected_price*100)*i.qty,0)/100;
 function posProducts() {
- const all=activeProducts(),list=all.filter(p=>(!posCategory||p.category===posCategory)&&`${p.name} ${p.sku} ${p.serial}`.toLowerCase().includes(posQuery.toLowerCase()));
- return `<div class="pos-product-grid">${list.slice(0,posLimit).map(p=>{const available=p.qty-p.reserved-(cart.find(i=>i.id===p.id)?.qty||0);return `<button type="button" class="pos-product" data-action="pos-add" data-id="${esc(p.id)}" ${available<=0?'disabled':''} aria-label="Ajouter ${esc(p.name)} au panier"><div class="pos-product-image">${safeImage(p.photo_url||p.photo)?`<img src="${safeImage(p.photo_url||p.photo)}" alt="" width="240" height="180" loading="lazy" decoding="async">`:ic('box')}<span>${Math.max(0,available)} disponible(s)</span></div><strong>${esc(p.name)}</strong><small>${esc(p.category||p.sku||'Produit')}</small><b>${money(p.sell)}</b><span class="pos-add-label">${ic('plus')} Ajouter au panier</span></button>`;}).join('')||empty('Aucun produit ne correspond.','box')}</div>${list.length>posLimit?action('pos-more','Afficher plus','down'):''}`;
+ const all=activeProducts(),list=all.filter(p=>(!posCategory||p.category===posCategory)&&`${p.name} ${p.sku} ${p.serial} ${p.color||''}`.toLowerCase().includes(posQuery.toLowerCase()));
+ return `<div class="pos-product-grid">${list.slice(0,posLimit).map(p=>{const available=p.qty-p.reserved-(cart.find(i=>i.id===p.id)?.qty||0);return `<button type="button" class="pos-product" data-action="pos-add" data-id="${esc(p.id)}" ${available<=0?'disabled':''} aria-label="Ajouter ${esc(p.name)} au panier"><div class="pos-product-image">${safeImage(p.photo_url||p.photo)?`<img src="${safeImage(p.photo_url||p.photo)}" alt="" width="240" height="180" loading="lazy" decoding="async">`:ic('box')}<span>${Math.max(0,available)} disponible(s)</span></div><strong>${esc(p.name)}</strong><small>${esc(p.category||p.sku||'Produit')}</small>${colorChip(p.color,'sm')}<b>${money(p.sell)}</b><span class="pos-add-label">${ic('plus')} Ajouter au panier</span></button>`;}).join('')||empty('Aucun produit ne correspond.','box')}</div>${list.length>posLimit?action('pos-more','Afficher plus','down'):''}`;
 }
 function posCustomerFields() {
  const c=posCustomer,ship=c.distribution==='delivery';
@@ -2030,7 +2040,7 @@ async function resizePhoto(file) {
   return c.toDataURL("image/jpeg", 0.72);
 }
 const clickActions = {
-  'open-form-bing'(){const f=$('#product-form');if(!f)return;const q=exactImageQueries({name:f.elements.name.value,category:f.elements.category.value,sku:f.elements.sku?.value||''})[0];if(q.length<3)throw new Error('Indiquez un nom de produit.');window.open('https://www.bing.com/images/search?q='+encodeURIComponent(q),'_blank','noopener,noreferrer');},
+  'open-form-bing'(){const f=$('#product-form');if(!f)return;const q=topImageQuery({name:f.elements.name.value,category:f.elements.category.value,sku:f.elements.sku?.value||'',color:f.elements.color?.value||''},0);if(q.length<3)throw new Error('Indiquez un nom de produit.');window.open('https://www.bing.com/images/search?q='+encodeURIComponent(q),'_blank','noopener,noreferrer');},
   'fill-product-photos':()=>fillMissingPhotos(),
   'stop-product-photos'(){imageJob.stop=true;updateImageProgress();},
   'search-form-photo':()=>searchFormPhoto(),
@@ -2547,7 +2557,7 @@ const forms = {
     }
     if (d.remove_photo) d.photo = "";
     if(!d.photo && !d.remove_photo && d.auto_photo && !(d.image instanceof File && d.image.size)) {
-      try { const found=await storeFoundPhoto({name:d.name,category:d.category,sku:d.sku},null,true);d.photo=found.path;f.elements.photo.value=d.photo; }
+      try { const found=await storeFoundPhoto({name:d.name,category:d.category,sku:d.sku,color:d.color||''},null,true);d.photo=found.path;f.elements.photo.value=d.photo; }
       catch(e){notify('Produit enregistré sans photo automatique : '+errorText(e),true);}
     }
     delete d.auto_photo;

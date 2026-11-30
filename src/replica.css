@@ -852,3 +852,15 @@ dialog.online-modal .modal-actions { position: sticky; bottom: -1px; background:
   .rx-layout :is(input, textarea)::placeholder, #modal :is(input, textarea)::placeholder,
   .rx-layout :is(.search input, input[type=search], #pos-search, .global-search input)::placeholder { font-size: 16px !important; }
 }
+
+/* ---------- Product colour chip ---------- */
+.color-chip { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 500; color: var(--rx-text); line-height: 1.2; max-width: 100%; }
+.color-chip > i { flex: 0 0 auto; width: 11px; height: 11px; border-radius: 50%; background: var(--rx-line-strong); box-shadow: inset 0 0 0 1px #00000026; }
+.color-chip > i.multi { background: conic-gradient(#ef4444, #eab308, #22c55e, #3b82f6, #a855f7, #ef4444); }
+.color-chip > i.clear { background: repeating-conic-gradient(#d4d4d4 0 25%, #fff 0 50%) 0 0 / 6px 6px; }
+.color-chip > i.other { background: linear-gradient(135deg, #f5f5f5, #9ca3af); }
+.color-chip.sm { font-size: 11px; color: var(--rx-muted, #6b7280); }
+.product-info .color-chip { display: flex; margin-top: 6px; }
+.pos-product .color-chip { margin: 2px 0 4px; }
+.detail-color { display: flex; align-items: center; gap: 8px; margin-top: 6px; font-size: 12px; color: var(--rx-muted, #6b7280); }
+.detail-color .color-chip { padding: 3px 9px 3px 7px; border: 1px solid var(--rx-line); border-radius: 999px; background: var(--rx-card); }
