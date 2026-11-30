@@ -12,6 +12,7 @@ import "./dark-audit.css";
 import "./auth.css";
 import "./filters.css";
 import "./pos.css";
+import "./replica.css";
 import {englishImageKeywords,productImageQuery} from "./image-keywords.js";
 
 const paths = {
@@ -46,6 +47,23 @@ const paths = {
   print: "M6 9V3h12v6M6 17H3V9h18v8h-3M6 14h12v7H6Z",
   count: "M5 3h14v18H5Zm4 4h6m-6 4h1m4 0h1m-6 4h1m4 0h1",
   tag: "M3 3h8l10 10-8 8L3 11Zm4 4h.01",
+  bolt: "M13 2 4 14h7l-1 8 9-12h-7Z",
+  pencil: "M4 20h4L19 9l-4-4L4 16Zm9-13 4 4",
+  chevron: "m6 9 6 6 6-6",
+  chevronRight: "m9 6 6 6-6 6",
+  collapse: "m11 17-5-5 5-5m7 10-5-5 5-5",
+  book: "M3 5a2 2 0 0 1 2-2h5a2 2 0 0 1 2 2v16a2 2 0 0 0-2-2H3ZM21 5a2 2 0 0 0-2-2h-5a2 2 0 0 0-2 2v16a2 2 0 0 1 2-2h7Z",
+  support: "M4 14v-2a8 8 0 0 1 16 0v2M4 14h3v5H5a1 1 0 0 1-1-1Zm16 0h-3v5h2a1 1 0 0 0 1-1Zm-3 5c0 1.5-2 2-5 2",
+  widget: "M4 8h12v12H4ZM8 8V4h12v12h-4M10 11v6m-3-3h6",
+  bars: "M6 20V10m6 10V4m6 16v-7",
+  line: "M3 3v18h18M7 15l4-4 3 3 5-6",
+  sort: "M7 4v16m-3-3 3 3 3-3M17 20V4m-3 3 3-3 3 3",
+  kebab: "M12 5h.01M12 12h.01M12 19h.01",
+  trend: "m3 17 6-6 4 4 8-8m-6 0h6v6",
+  trendDown: "m3 7 6 6 4-4 8 8m-6 0h6v-6",
+  swap: "M4 8h14l-4-4m6 12H6l4 4",
+  cash: "M3 6h18v12H3Zm9 3a3 3 0 1 0 0 6 3 3 0 0 0 0-6M6 9v.01M18 15v.01",
+  topup: "M5 4h14v16H5Zm7 4v8m-4-4h8",
 };
 const ic = (name, cls = "") =>
   `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[name] || paths.box}"/></svg>`;
@@ -544,6 +562,18 @@ function scrollPageTop() {
   $('.workspace')?.scrollTo({ top: 0, left: 0 });
   window.scrollTo({ top: 0, left: 0 });
 }
+let sidebarCollapsed = false, salesMenuOpen = true, promoHidden = false;
+try { sidebarCollapsed = localStorage.getItem("atom-sidebar-collapsed") === "1"; promoHidden = sessionStorage.getItem("atom-promo-hidden") === "1"; } catch {}
+const salesPages = ["orders", "deliveries", "pos"];
+function sidebarHtml() {
+  const label = (id) => navigation.find((n) => n[0] === id)?.[1] || id;
+  const allowed = (id) => navigation.some((n) => n[0] === id && navAllowed(n));
+  const item = (id, icon, text = label(id)) => allowed(id) ? `<button data-action="nav" data-page="${id}" class="rx-nav-item ${page === id ? "active" : ""}" ${page === id ? 'aria-current="page"' : ""} title="${esc(text)}">${ic(icon)}<span>${esc(text)}</span></button>` : "";
+  const toDeliver = db.orders.filter((o) => o.fulfillment === "reserved").length;
+  const open = salesMenuOpen || salesPages.includes(page);
+  const sub = (id, text, count = 0, icon = "orders") => allowed(id) ? `<li><button data-action="nav" data-page="${id}" class="${page === id ? "active" : ""}" ${page === id ? 'aria-current="page"' : ""} title="${esc(text)}">${ic(icon)}<span>${esc(text)}</span>${count ? `<b class="rx-count">${count > 99 ? "99+" : count}</b>` : ""}</button></li>` : "";
+  return `<aside class="sidebar rx-sidebar"><div class="brand text-brand">${wordmark()}<span class="rx-brand-mini" aria-hidden="true">${esc(brandName().trim().charAt(0).toUpperCase())}</span></div><nav class="rx-nav" aria-label="Navigation principale">${item("dashboard", "grid", "Tableau de bord")}${item("products", "box")}<div class="rx-group ${open ? "open" : ""} ${salesPages.includes(page) ? "current" : ""}"><button class="rx-nav-item rx-group-toggle" data-action="toggle-sales-menu" aria-expanded="${open}" title="Ventes">${ic("swap")}<span>Ventes</span>${ic("chevron", "rx-chevron")}</button><ul class="rx-sub">${sub("orders", "Historique")}${sub("deliveries", "Livraisons", toDeliver, "box")}${sub("pos", "Point de vente", 0, "wallet")}</ul></div>${item("finance", "cash", "Caisse")}${item("movements", "history")}${item("profits", "chart")}${item("contacts", "users")}</nav><hr class="rx-divider"><nav class="rx-nav" aria-label="Compte et configuration">${item("settings", "book")}${item("account", "support")}</nav><div class="rx-side-bottom">${!promoHidden && allowed("pos") && page !== "pos" ? `<div class="rx-promo"><div class="rx-promo-head"><span class="rx-promo-icon">${ic("bolt")}</span><button class="rx-promo-close" data-action="hide-promo" aria-label="Masquer">${ic("close")}</button></div><strong>Passez à la caisse !</strong><p>Encaissez une vente en quelques secondes depuis le point de vente.</p><button class="rx-promo-btn" data-action="nav" data-page="pos">Ouvrir la caisse</button></div>` : ""}<button class="rx-collapse" data-action="toggle-sidebar" aria-pressed="${sidebarCollapsed}" title="${sidebarCollapsed ? "Déplier le menu" : "Réduire le menu"}">${ic("collapse")}<span>Réduire le menu</span></button><button class="rx-logout" data-action="logout" title="Se déconnecter">${ic("logout")}<span>Se déconnecter</span></button></div></aside>`;
+}
 function render() {
   const previousScroll = $(".workspace")?.scrollTop || 0;
   if (!db) return;
@@ -552,20 +582,8 @@ function render() {
   const title = navigation.find((n) => n[0] === page)?.[1] || "ATOM Store";
   document.title = `${title} · ${brandName()}`;
   updateBrandMetadata();
-  const primary = navigation
-    .filter(navAllowed)
-    .filter((n) => !["account", "settings"].includes(n[0]));
-  const secondary = navigation
-    .filter(navAllowed)
-    .filter((n) => ["account", "settings"].includes(n[0]));
-  const navButtons = (items) =>
-    items
-      .map(
-        (n) =>
-          `<button data-action="nav" data-page="${n[0]}" class="${page === n[0] ? "active" : ""}" ${page === n[0] ? 'aria-current="page"' : ""}>${ic(n[2])}<span>${n[1]}</span></button>`,
-      )
-      .join("");
-  app.innerHTML = `<div class="layout"><aside class="sidebar"><div class="brand text-brand">${wordmark()}</div><div class="shop-card"><span class="shop-avatar">${ic("box")}</span><div><strong>${esc(db.settings.shop)}</strong><small>${esc(roles[db.me.role])}</small></div></div><div class="nav-caption">ESPACE DE TRAVAIL</div><nav class="nav" aria-label="Navigation principale">${navButtons(primary)}</nav><div class="nav-caption secondary-caption">GESTION</div><nav class="nav" aria-label="Compte et configuration">${navButtons(secondary)}</nav><div class="side-bottom"><div class="side-user"><span class="avatar">${esc(db.me.name.charAt(0).toUpperCase())}</span><div><strong>${esc(db.me.name)}</strong><small>${esc(roles[db.me.role])}</small></div></div><button class="logout-button" data-action="logout">${ic("logout")}Se déconnecter</button></div></aside><div class="workspace"><header class="top"><div class="top-title"><strong class="mobile-company">${esc(db.settings.documents?.company_name || db.settings.shop || brandName())}</strong><small class="desktop-greeting">Bienvenue, ${esc(db.me.name.split(" ")[0])}</small><h1>${esc(page === "dashboard" ? db.settings.shop : title)}</h1></div><div class="top-tools"><form id="global-search" class="global-search">${ic("search")}<input name="q" type="search" placeholder="Rechercher un produit…" aria-label="Rechercher un produit"><kbd>↵</kbd></form><div class="top-user"><span class="avatar">${esc(db.me.name.charAt(0).toUpperCase())}</span><span><strong>${esc(db.me.name)}</strong><small>${esc(session.user.email)}</small></span></div><div class="sync" role="status" hidden><span></span></div>${themeButton()}${action("alerts", "", "bell", 'aria-label="Alertes de stock"', `icon notification-button ${activeProducts().some((p) => p.qty - p.reserved <= p.minimum) ? "has-alert" : ""}`)}${admin() ? action("nav", "", "settings", 'data-page="settings" aria-label="Paramètres"', "icon settings-shortcut") : ""}</div></header><main class="main" id="main-content" tabindex="-1"><div class="live-status" role="status" aria-live="polite"></div><div class="page-heading"><div><div class="eyebrow">VOTRE ESPACE DE GESTION</div><h2>${esc(title)}</h2></div><div class="today-label">${ic("calendar")}${esc(new Intl.DateTimeFormat("fr-FR", { timeZone: "Indian/Antananarivo", dateStyle: "long" }).format(new Date()))}</div></div>${pending ? `<div class="notice error">Une opération reste à confirmer. Reprenez-la pour éviter un double enregistrement. ${action("retry", "Reprendre", "refresh")}</div>` : ""}<div id="view">${views[page]()}</div></main></div><nav class="bottom-nav" aria-label="Navigation mobile">${[
+  const todayLabel = new Intl.DateTimeFormat("fr-FR", { timeZone: "Indian/Antananarivo", dateStyle: "long" }).format(new Date());
+  app.innerHTML = `<div class="layout rx-layout ${sidebarCollapsed ? "rx-collapsed" : ""}">${sidebarHtml()}<div class="workspace"><header class="top rx-top"><div class="top-title"><strong class="mobile-company">${esc(db.settings.documents?.company_name || db.settings.shop || brandName())}</strong><small class="desktop-greeting">Bienvenue, ${esc(db.me.name.split(" ")[0])}</small><h1>${esc(page === "dashboard" ? db.settings.shop : title)}</h1></div><div class="top-tools"><form id="global-search" class="global-search rx-search" role="search">${ic("search")}<input name="q" type="search" placeholder="Recherche rapide" aria-label="Rechercher un produit"></form><div class="rx-top-spacer"></div><div class="sync" role="status" hidden><span></span></div>${themeButton()}${action("alerts", "", "bell", 'aria-label="Alertes de stock"', `icon notification-button ${activeProducts().some((p) => p.qty - p.reserved <= p.minimum) ? "has-alert" : ""}`)}${admin() ? action("nav", "", "settings", 'data-page="settings" aria-label="Paramètres"', "icon settings-shortcut") : ""}<button class="top-user rx-user" data-action="nav" data-page="account" aria-label="Mon compte"><span class="avatar">${esc(db.me.name.charAt(0).toUpperCase())}</span><span><strong>${esc(db.me.name)}</strong><small>${esc(session.user.email)}</small></span></button>${action("new-sale", "Nouvelle vente", "widget", "", "rx-widget")}</div></header><main class="main" id="main-content" tabindex="-1"><div class="live-status" role="status" aria-live="polite"></div>${page === "dashboard" ? `<h2 class="sr-only">${esc(title)}</h2>` : `<div class="page-heading"><div><div class="eyebrow">${esc(db.settings.shop)}</div><h2>${esc(title)}</h2></div><div class="today-label">${ic("calendar")}${esc(todayLabel)}</div></div>`}${pending ? `<div class="notice error">Une opération reste à confirmer. Reprenez-la pour éviter un double enregistrement. ${action("retry", "Reprendre", "refresh")}</div>` : ""}<div id="view">${views[page]()}</div></main></div><nav class="bottom-nav" aria-label="Navigation mobile">${[
     ["dashboard", "Accueil", "home"],
     ["products", "Stock", "box"],
     ["sale", "Vendre", "plus"],
@@ -581,17 +599,9 @@ function render() {
   if ($(".workspace")) $(".workspace").scrollTop = previousScroll;
   updateSyncStatus();
 }
-function arrangeDashboard() {
-  const quick = $(".dashboard-quick"),
-    content = $(".dashboard-content");
-  if (quick && content) content.before(quick);
-}
+function arrangeDashboard() {}
 function kpi(label, value, foot = "", accent = false) {
   return `<div class="kpi ${accent ? "accent" : ""}"><small>${esc(label)}</small><strong>${esc(value)}</strong></div>`;
-}
-let dashboardCategory = "all";
-function miniKpi(label, value, caption, icon) {
-  return `<article class="mini-kpi"><div class="mini-kpi-heading"><span class="kpi-symbol">${ic(icon)}</span><span>${esc(label)}</span><span class="live-tag">Actuel</span></div><div class="mini-kpi-bottom"><strong>${esc(value)}</strong><small>${esc(caption)}</small></div></article>`;
 }
 function monthName(value) {
   const [y, m] = value.split("-").map(Number);
@@ -600,124 +610,87 @@ function monthName(value) {
     timeZone: "UTC",
   }).format(new Date(Date.UTC(y, m - 1, 1)));
 }
-function sparkline(values, hero = false) {
-  if (!values.length || !values.some((v) => v !== 0))
-    return `<div class="spark-empty ${hero ? "on-orange" : ""}">${hero ? "Les ventes dessineront votre courbe." : "Aucune vente sur cette période."}</div>`;
-  const width = 460,
-    height = hero ? 116 : 140,
-    pad = 12,
-    max = Math.max(1, ...values),
-    step = (width - pad * 2) / Math.max(1, values.length - 1);
-  const points = values.map((v, i) => [
-    pad + i * step,
-    height - pad - (v / max) * (height - pad * 2),
-  ]);
-  // Cubic interpolation with horizontal tangents keeps the curve inside data intervals.
-  let path = `M ${points[0].join(" ")}`;
-  points.slice(1).forEach((p, i) => {
-    const previous = points[i],
-      mid = (previous[0] + p[0]) / 2;
-    path += ` C ${mid} ${previous[1]}, ${mid} ${p[1]}, ${p[0]} ${p[1]}`;
-  });
-  const area =
-    path + ` L ${points.at(-1)[0]} ${height} L ${points[0][0]} ${height} Z`;
-  return `<svg class="sparkline ${hero ? "hero-sparkline" : ""}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${hero ? "Évolution mensuelle des articles livrés" : "Évolution mensuelle des ventes"}"><path class="spark-area" d="${area}"/><path class="spark-stroke" d="${path}"/>${hero ? `<circle cx="${points.at(-1)[0]}" cy="${points.at(-1)[1]}" r="4" fill="white"/>` : ""}</svg>`;
-}
-function monthlyChart(months) {
-  const width = 780,
-    height = 265,
-    left = 45,
-    bottom = 35,
-    top = 15,
-    plot = height - bottom - top,
-    step = (width - left - 15) / months.length,
-    max = Math.max(
-      1,
-      ...months.map(
-        (m) => Number(m.delivered) + Number(m.reserved) + Number(m.cancelled),
-      ),
-    );
-  const ceiling = Math.max(4, Math.ceil(max / 4) * 4);
-  let grid = "",
-    bars = "";
-  for (let i = 0; i <= 4; i++) {
-    const value = (ceiling * i) / 4,
-      y = height - bottom - (value / ceiling) * plot;
-    grid += `<line x1="${left}" y1="${y}" x2="${width - 10}" y2="${y}" stroke="#edf0f4"/><text x="${left - 12}" y="${y + 4}" text-anchor="end">${number(value)}</text>`;
-  }
-  months.forEach((m, i) => {
-    let y = height - bottom;
-    const x = left + step * i + step * 0.4,
-      w = Math.max(7, step * 0.18);
-    [
-      ["delivered", "#a5cd70"],
-      ["reserved", "#ffbd79"],
-      ["cancelled", "#efe66d"],
-    ].forEach(([key, color]) => {
-      const h = (Number(m[key]) / ceiling) * plot;
-      y -= h;
-      bars += `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="1.5" fill="${color}"><title>${esc(m.month)} · ${key === "delivered" ? "Livrés" : key === "reserved" ? "Réservés" : "Annulés"} : ${number(m[key])}</title></rect>`;
-    });
-    bars += `<text x="${x + w / 2}" y="${height - 10}" text-anchor="middle">${esc(monthName(m.month))}</text>`;
-  });
-  return `<div class="monthly-chart"><svg viewBox="0 0 ${width} ${height}" role="img" aria-label="Quantités livrées, réservées et annulées par mois, sur douze mois">${grid}${bars}</svg></div>`;
-}
-let dashboardPeriod = "month";
+let dashboardPeriod = "week", dashboardChartMode = "bars";
+const periodLabels = { week: "7 j", month: "Mois", year: "Année" };
 function studioMetrics() {
   if (!admin()) return { series: [], categories: [], outgoing: 0 };
   const metrics = db.metrics?.[dashboardPeriod];
   if (!metrics) throw new Error("Les indicateurs serveur sont indisponibles.");
   return metrics;
 }
-
-function studioChart(metrics) {
-  if (!admin()) return monthlyChart(db.dashboard?.months || []);
+const capital = (text) => text.charAt(0).toUpperCase() + text.slice(1).replace(/\.$/, "");
+const compactNumber = (n) => new Intl.NumberFormat("fr-FR", { notation: "compact", maximumFractionDigits: 1 }).format(n);
+function periodSelect(id) {
+  return `<label class="rd-select"><span class="sr-only">Période</span><select id="${id}">${Object.entries(periodLabels).map(([v, l]) => `<option value="${v}" ${dashboardPeriod === v ? "selected" : ""}>${l}</option>`).join("")}</select>${ic("chevron")}</label>`;
+}
+/* Columns for the overview chart: positive stack (top + mid) above zero, `low` below zero. */
+function overviewColumns(metrics) {
+  if (!admin()) {
+    return (db.dashboard?.months || []).map((m) => ({
+      label: capital(monthName(m.month)),
+      title: capital(new Intl.DateTimeFormat("fr-FR", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(m.month + "-01T12:00:00Z"))),
+      top: Number(m.reserved) || 0,
+      mid: Number(m.delivered) || 0,
+      low: Number(m.cancelled) || 0,
+      tip: [["Réservés", number(m.reserved)], ["Livrés", number(m.delivered)], ["Annulés", number(m.cancelled)]],
+    }));
+  }
   const monthly = dashboardPeriod === "year";
   const grouped = new Map();
   for (const row of metrics.series) {
     const key = row.key.slice(0, monthly ? 7 : 10);
     const v = grouped.get(key) || { key, incoming: 0, outgoing: 0 };
-    // Integer hundredths prevent cumulative floating-point rounding in the graph.
+    // Integer hundredths prevent cumulative floating-point rounding.
     v.incoming += Math.round(Number(row.incoming) * 100);
     v.outgoing += Math.round(Number(row.outgoing) * 100);
     grouped.set(key, v);
   }
-  const series = [...grouped.values()].map(v => ({ ...v, incoming: v.incoming / 100, outgoing: v.outgoing / 100 }));
-  if (!series.some(s => s.incoming !== 0 || s.outgoing !== 0)) return empty("Aucun flux de caisse sur cette période.", "chart");
-  const width = 800,
-    height = 290,
-    left = 48,
-    bottom = 34,
-    zero = 200,
-    upper = 160,
-    lower = 48,
-    positiveMax = Math.max(0, ...series.flatMap(s => [s.incoming, -s.outgoing])),
-    negativeMax = Math.max(0, ...series.flatMap(s => [-s.incoming, s.outgoing])),
-    scale = Math.min(positiveMax ? upper / positiveMax : Infinity, negativeMax ? lower / negativeMax : Infinity),
-    max = upper / scale,
-    step = (width - left - 15) / Math.max(1, series.length),
-    bw = Math.max(5, Math.min(34, step * 0.65));
-  let lines = "",
-    bars = "";
-  const compact = (n) =>
-    Math.abs(n) >= 1000000
-      ? (n / 1000000).toFixed(1) + "M"
-      : Math.abs(n) >= 1000
-        ? Math.round(n / 1000) + "k"
-        : String(Math.round(n));
-  for (let i = 0; i <= 3; i++) {
-    const y = zero - (upper * i) / 3;
-    lines += `<line x1="${left}" y1="${y}" x2="790" y2="${y}" stroke="#edf0ed"/><text x="${left - 10}" y="${y + 4}" text-anchor="end">${compact((max * i) / 3)}</text>`;
-  }
-  series.forEach((s, i) => {
-    const x = left + i * step + (step - bw) / 2,
-      hi = Math.abs(s.incoming) * scale,
-      ho = Math.abs(s.outgoing) * scale;
-    bars += `<rect x="${x}" y="${zero - upper}" width="${bw}" height="${upper}" rx="6" fill="#f7f8f6"/><rect x="${x}" y="${s.incoming >= 0 ? zero - hi : zero}" width="${bw}" height="${hi}" rx="4" fill="url(#studio-green)"><title>${esc(s.key)} · Entrées nettes : ${money(s.incoming)}</title></rect><rect x="${x}" y="${s.outgoing >= 0 ? zero + 5 : zero - ho}" width="${bw}" height="${ho}" rx="4" fill="url(#studio-orange)"><title>${esc(s.key)} · Sorties nettes : ${money(s.outgoing)}</title></rect>`;
-    if (series.length <= 12 || i % 5 === 0 || i === series.length - 1)
-      bars += `<text x="${x + bw / 2}" y="278" text-anchor="middle">${monthly ? esc(monthName(s.key)) : s.key.slice(-2)}</text>`;
+  return [...grouped.values()].map((v) => {
+    const incoming = v.incoming / 100, outgoing = v.outgoing / 100, net = incoming - outgoing;
+    const d = new Date(v.key + (monthly ? "-01" : "") + "T12:00:00Z");
+    return {
+      label: monthly ? capital(monthName(v.key)) : dashboardPeriod === "week" ? capital(new Intl.DateTimeFormat("fr-FR", { weekday: "short", timeZone: "UTC" }).format(d)) : String(d.getUTCDate()),
+      title: capital(new Intl.DateTimeFormat("fr-FR", monthly ? { month: "long", year: "numeric", timeZone: "UTC" } : { weekday: "long", day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(d)),
+      top: Math.max(0, Math.min(net, incoming)),
+      mid: Math.max(0, incoming - Math.max(0, net)),
+      low: Math.max(0, outgoing),
+      tip: [["Solde net", money(net)], ["Entrées", money(incoming)], ["Dépenses", money(outgoing)]],
+    };
   });
-  return `<svg class="studio-chart" viewBox="0 0 ${width} ${height}" role="img" aria-label="Entrées et sorties de caisse réelles, sur la période choisie"><defs><pattern id="studio-green" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(-35)"><rect width="6" height="6" fill="#a8d76c"/><rect width="2" height="6" fill="#b9e385"/></pattern><pattern id="studio-orange" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(-35)"><rect width="6" height="6" fill="#ffbd79"/><rect width="2" height="6" fill="#ffd1a0"/></pattern></defs>${lines}${bars}</svg><div class="sr-only"><table><caption>Valeurs du graphique en ariary</caption><thead><tr><th scope="col">Période</th><th scope="col">Entrées nettes</th><th scope="col">Dépenses nettes</th></tr></thead><tbody>${series.map(row => `<tr><th scope="row">${esc(row.key)}</th><td>${money(row.incoming)}</td><td>${money(row.outgoing)}</td></tr>`).join("")}</tbody></table></div>`;
+}
+function overviewChart(cols) {
+  if (!cols.length || !cols.some((c) => c.top || c.mid || c.low))
+    return `<div class="rd-chart-empty">${empty(admin() ? "Aucun flux de caisse sur cette période." : "Aucune commande sur cette période.", "chart")}</div>`;
+  const posMax = Math.max(0, ...cols.map((c) => c.top + c.mid)), negMax = Math.max(0, ...cols.map((c) => c.low));
+  const raw = Math.max(posMax / 3, negMax, 1), power = 10 ** Math.floor(Math.log10(raw));
+  const step = [1, 2, 2.5, 5, 10].find((v) => v * power >= raw) * power;
+  const pct = (v) => (v / (step * 3)) * 100, npct = (v) => (v / step) * 100;
+  const active = cols.findLastIndex((c) => c.top || c.mid || c.low);
+  const sparse = cols.length > 12;
+  const grid = [3, 2, 1, 0, -1].map((t) => `<div class="rd-gridline" style="top:${((3 - t) / 4) * 100}%"><span>${compactNumber(t * step)}</span></div>`).join("");
+  let line = "";
+  if (dashboardChartMode === "line") {
+    const pts = (fn) => cols.map((c, i) => `${((i + 0.5) / cols.length) * 100},${fn(c)}`).join(" ");
+    line = `<svg class="rd-line" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polyline class="rd-line-mid" points="${pts((c) => 75 - pct(c.top + c.mid) * 0.75)}"/><polyline class="rd-line-top" points="${pts((c) => 75 - pct(c.top) * 0.75)}"/><polyline class="rd-line-low" points="${pts((c) => 75 + npct(c.low) * 0.25)}"/></svg>`;
+  }
+  const columns = cols.map((c, i) => `<div class="rd-col ${i === active ? "is-active" : ""} ${i > cols.length / 2 ? "tip-left" : ""}" tabindex="0" aria-label="${esc(c.title + " · " + c.tip.map((t) => t.join(" ")).join(", "))}"><div class="rd-pos"><span class="rd-seg rd-top" style="height:${pct(c.top)}%"></span><span class="rd-seg rd-mid" style="height:${pct(c.mid)}%"></span></div><div class="rd-neg"><span class="rd-seg rd-low" style="height:${npct(c.low)}%"></span></div><div class="rd-tip" role="presentation"><small>${esc(c.title)}</small>${c.tip.map(([k, v], j) => `<div><i class="k${j}"></i><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join("")}</div><span class="rd-x ${sparse && i % 5 && i !== cols.length - 1 ? "rd-x-hidden" : ""}">${esc(c.label)}</span></div>`).join("");
+  return `<div class="rd-chart ${dashboardChartMode === "line" ? "is-line" : ""} ${sparse ? "is-dense" : ""}"><div class="rd-plot">${grid}<div class="rd-cols">${columns}</div>${line}</div></div><div class="sr-only"><table><caption>Valeurs du graphique</caption><thead><tr><th scope="col">Période</th>${cols[0].tip.map((t) => `<th scope="col">${esc(t[0])}</th>`).join("")}</tr></thead><tbody>${cols.map((c) => `<tr><th scope="row">${esc(c.title)}</th>${c.tip.map((t) => `<td>${esc(t[1])}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+}
+const swatches = ["#ffb46e", "#ffcf9c", "#f3e46c", "#cfe78f", "#a3d66b", "#79bd4a", "#e9ebe8"];
+const avatarTones = ["#e9f5dc", "#fff0dc", "#f8f3cf", "#e6eefb", "#f6e4ef", "#e3f3f0"];
+const initials = (name) => String(name || "?").trim().split(/\s+/).slice(0, 2).map((w) => w.charAt(0)).join("").toUpperCase() || "?";
+function gaugeSvg(value) {
+  const segments = 5, gap = 5, sweep = (180 - gap * (segments - 1)) / segments, r = 92, cx = 120, cy = 118;
+  const pt = (deg) => [cx - r * Math.cos((deg * Math.PI) / 180), cy - r * Math.sin((deg * Math.PI) / 180)];
+  const arc = (a, b) => { const [x1, y1] = pt(a), [x2, y2] = pt(b); return `M${x1.toFixed(2)} ${y1.toFixed(2)}A${r} ${r} 0 0 1 ${x2.toFixed(2)} ${y2.toFixed(2)}`; };
+  const filled = Math.max(0, Math.min(100, Number(value) || 0)) / 100 * 180;
+  let out = "";
+  for (let i = 0; i < segments; i++) {
+    const a = i * (sweep + gap), b = a + sweep;
+    out += `<path class="rd-gauge-track" d="${arc(a, b)}"/>`;
+    if (filled > a) out += `<path class="rd-gauge-fill" d="${arc(a, Math.min(b, filled))}"/><path class="rd-gauge-hatch" d="${arc(a, Math.min(b, filled))}"/>`;
+  }
+  return `<svg viewBox="0 0 240 132" aria-hidden="true"><defs><linearGradient id="rd-gauge-grad" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#eef27f"/><stop offset=".55" stop-color="#b6dd62"/><stop offset="1" stop-color="#86c64a"/></linearGradient><pattern id="rd-hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(-40)"><rect width="2.2" height="7" fill="#ffffff" opacity=".28"/></pattern></defs>${out}</svg>`;
 }
 function studioDashboard() {
   const products = activeProducts(),
@@ -726,93 +699,67 @@ function studioDashboard() {
     available = Number(db.stock.available),
     low = products.filter((p) => p.qty - p.reserved <= p.minimum),
     healthy = db.stock.health ?? 0,
-    m = studioMetrics();
-  const categoryRows = m.categories.map(c => [c.category, Number(c.amount)]),
-    catSum = Number(m.outgoing),
-    positiveCategories = categoryRows.filter(c => c[1] > 0),
-    positiveSum = positiveCategories.reduce((v,c) => v + c[1], 0);
-  const history = admin()
+    m = studioMetrics(),
+    isAdmin = admin();
+  const net = Number(m.incoming || 0) - Number(m.outgoing || 0);
+  // Spending / catalogue breakdown
+  let breakdown;
+  if (isAdmin) {
+    breakdown = m.categories.map((c) => [c.category, Number(c.amount)]).filter((c) => c[1] > 0).sort((a, b) => b[1] - a[1]);
+  } else {
+    const byCat = new Map();
+    products.forEach((p) => byCat.set(p.category || "Autres", (byCat.get(p.category || "Autres") || 0) + 1));
+    breakdown = [...byCat.entries()].sort((a, b) => b[1] - a[1]);
+  }
+  if (breakdown.length > 7) breakdown = [...breakdown.slice(0, 6), ["Autres", breakdown.slice(6).reduce((v, c) => v + c[1], 0)]];
+  const breakdownSum = breakdown.reduce((v, c) => v + c[1], 0);
+  const tone = (i, name) => (name === "Autres" && i === breakdown.length - 1 ? swatches[6] : swatches[i % 6]);
+  // Transactions
+  const history = isAdmin
     ? [
-        ...db.payments.map((p) => ({
-          label: p.amount < 0 ? "Remboursement" : "Encaissement client",
-          date: p.created_at,
-          amount: Number(p.amount),
-          mode: p.mode,
-        })),
-        ...db.expenses.map((e) => ({
-          label: e.label,
-          date: e.created_at,
-          amount: -Number(e.amount),
-          mode: e.voided ? "Annulée" : e.mode,
-        })),
-        ...db.expenses
-          .filter((e) => e.voided && e.voided_at)
-          .map((e) => ({
-            label: "Correction : " + e.label,
-            date: e.voided_at,
-            amount: Number(e.amount),
-            mode: e.mode,
-          })),
-      ]
-        .sort((a, b) => b.date.localeCompare(a.date))
-        .slice(0, 6)
-    : db.orders.slice(0, 6).map((o) => ({
+        ...db.payments.map((p) => ({ label: p.amount < 0 ? "Remboursement client" : "Encaissement client", who: p.mode, date: p.created_at, amount: Number(p.amount), status: p.mode, ok: Number(p.amount) >= 0 })),
+        ...db.expenses.map((e) => ({ label: e.label, who: e.label, date: e.created_at, amount: -Number(e.amount), status: e.voided ? "Annulée" : e.mode, ok: !e.voided })),
+        ...db.expenses.filter((e) => e.voided && e.voided_at).map((e) => ({ label: "Correction : " + e.label, who: e.label, date: e.voided_at, amount: Number(e.amount), status: e.mode, ok: true })),
+      ].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 7)
+    : db.orders.slice(0, 7).map((o) => ({
         label: no(o) + " · " + o.client,
+        who: o.client,
         date: o.created_at,
-        amount: o.total,
-        mode:
-          o.fulfillment === "delivered"
-            ? "Livrée"
-            : o.fulfillment === "reserved"
-              ? "Réservée"
-              : "Annulée",
+        amount: Number(o.total),
+        status: o.fulfillment === "delivered" ? "Livrée" : o.fulfillment === "reserved" ? "Réservée" : "Annulée",
+        ok: o.fulfillment !== "cancelled",
       }));
   const actions = [
-    ...(stocker()
-      ? [["stock-start", "Entrée", "down", 'data-kind="receipt"']]
-      : []),
+    ...(stocker() ? [["stock-start", "Entrée", "topup", 'data-kind="receipt"']] : []),
     ["new-sale", "Vendre", "plus", ""],
-    ...(admin() ? [["expense", "Dépense", "wallet", ""]] : []),
-    [
-      "nav",
-      "Historique",
-      "history",
-      'data-page="' + (stocker() ? "movements" : "orders") + '"',
-    ],
-    ...(stocker()
-      ? [["stock-start", "Compter", "count", 'data-kind="inventory"']]
-      : []),
-  ];
-  return `<div class="studio-dashboard"><section class="studio-overview panel"><div class="studio-overview-chart"><div class="studio-card-head"><div><strong class="studio-balance">${admin() ? money(db.cash?.total ?? m.net) : number(available)}</strong><p>${admin() ? "Solde actuel de caisse" : "Unités disponibles"}</p></div>${admin() ? `<select id="dashboard-period" aria-label="Période du dashboard"><option value="week" ${dashboardPeriod === "week" ? "selected" : ""}>7 jours</option><option value="month" ${dashboardPeriod === "month" ? "selected" : ""}>Ce mois</option><option value="year" ${dashboardPeriod === "year" ? "selected" : ""}>Cette année</option></select>` : '<span class="period-pill">12 mois</span>'}</div><div class="studio-legend"><span><i></i>${admin() ? "Entrées" : "Livrés"}</span><span><i></i>${admin() ? "Dépenses" : "Réservés"}</span>${!admin() ? "<span><i></i>Annulés</span>" : ""}</div>${studioChart(m)}</div><aside class="studio-overview-stats"><div><span>${admin() ? "Entrées nettes" : "Stock physique"}</span><strong>${admin() ? money(m.incoming) : number(physical)}</strong><small>${admin() ? "Encaissements − remboursements" : "Unités présentes"}</small></div><div><span>${admin() ? "Dépenses nettes" : "Stock réservé"}</span><strong>${admin() ? money(m.outgoing) : number(reserved)}</strong><small>${admin() ? "Paiements − corrections" : "À livrer aux clients"}</small></div><div><span>${admin() ? "Stock au coût moyen" : "Références actives"}</span><strong>${admin() ? money(db.stock.value) : number(products.length)}</strong><small>${admin() ? "Valeur physique du stock" : "Dans le catalogue"}</small></div></aside></section><aside class="studio-shop panel"><div class="studio-card-head"><div><h2>Ma boutique</h2><p>Stock & actions rapides</p></div>${action("nav", "", "arrow", 'data-page="products" aria-label="Catalogue"', "icon")}</div><div class="studio-stock-card"><div><span>Stock disponible</span>${ic("box")}</div><strong>${number(available)}<small>unités</small></strong><div class="studio-stock-card-bottom"><span>${esc(db.settings.shop)}</span><span>${products.length} réf.</span></div><div class="card-pattern" aria-hidden="true"></div></div><div class="studio-actions">${actions.map(([a, l, i, extra]) => `<div>${action(a, "", i, extra + ' aria-label="' + l + '"', "icon")}<span>${l}</span></div>`).join("")}</div><div class="studio-contact-head"><h3>À réapprovisionner</h3>${badge(low.length + " réf.", "neutral")}</div><div class="studio-low-list">${
-    low.length
-      ? low
-          .slice(0, 4)
-          .map(
-            (p) =>
-              `<button data-action="product-detail" data-id="${esc(p.id)}"><span>${safeImage(p.photo_url || p.photo) ? `<img src="${safeImage(p.photo_url || p.photo)}" alt="" loading="lazy" decoding="async" width="36" height="36">` : ic("box")}</span><strong>${esc(p.name)}</strong><small>${p.qty - p.reserved} dispo.</small></button>`,
-          )
-          .join("")
-      : '<p class="muted">Aucune alerte de stock.</p>'
-  }</div></aside><section class="studio-stock-strip panel"><div class="studio-card-head"><div><h2>Disponibilité du stock</h2><p>Physique, réservé et disponible</p></div>${ic("box")}</div><div class="studio-stock-track"><span style="width:${physical ? (available / physical) * 100 : 0}%"></span></div><div class="studio-strip-labels"><strong>${number(available)} disponible(s)</strong><span>${number(reserved)} réservé(s)</span></div></section><section class="studio-analysis panel"><div class="studio-card-head"><div><h2>${admin() ? "Analyse des dépenses" : "Votre catalogue"}</h2><p>${admin() ? "Dépenses − corrections de la période" : "Stock actif"}</p></div>${ic("chart")}</div><strong class="studio-small-value">${admin() ? money(catSum) : number(products.length)}</strong><div class="studio-distribution">${admin() && positiveSum && categoryRows.every(c => c[1] >= 0) ? positiveCategories.map((c, i) => `<span class="cat-${i % 5}" style="width:${(c[1] / positiveSum) * 100}%"></span>`).join("") : ""}</div><div class="studio-analysis-list">${
-    admin()
-      ? categoryRows.length
-        ? categoryRows
-            .map(
-              (c, i) =>
-                `<div><span><i class="cat-${i % 5}"></i>${esc(c[0])}</span><strong>${money(c[1])}</strong></div>`,
-            )
-            .join("")
-        : '<p class="muted">Aucune dépense sur cette période.</p>'
-      : `<div><span>Stock physique</span><strong>${number(physical)}</strong></div><div><span>Disponible</span><strong>${number(available)}</strong></div><div><span>Réservé</span><strong>${number(reserved)}</strong></div>`
-  }</div></section><section class="studio-health panel"><div class="studio-card-head"><div><h2>Santé du stock</h2><p>Références au-dessus du seuil d’alerte</p></div>${ic("target")}</div><div class="studio-gauge" style="--health:${healthy}"><svg viewBox="0 0 240 145" aria-hidden="true"><path d="M25 120a95 95 0 0 1 190 0" pathLength="100" fill="none" stroke="#f1f3ef" stroke-width="30"/><path d="M25 120a95 95 0 0 1 190 0" pathLength="100" fill="none" stroke="#a6d367" stroke-width="30" stroke-dasharray="${healthy} 100"/></svg><div><strong>${db.stock.health == null ? "—" : healthy + "%"}</strong><span>des références actives</span></div></div><p>${low.length ? `${low.length} référence(s) en alerte` : products.length ? "Aucune alerte" : "Aucun produit"}</p></section><section class="studio-top-products panel"><div class="studio-card-head"><div><h2>Produits à suivre</h2><p>Disponibilité actuelle</p></div>${action("nav", "", "arrow", 'data-page="products" aria-label="Catalogue"', "icon")}</div>${
-    products
-      .slice(0, 4)
-      .map(
-        (p) =>
-          `<button class="studio-product-progress" data-action="product-detail" data-id="${esc(p.id)}"><span class="studio-progress-title"><strong>${esc(p.name)}</strong><small>${p.qty - p.reserved} / ${p.qty}</small></span><span class="studio-product-track"><i style="width:${p.qty ? ((p.qty - p.reserved) / p.qty) * 100 : 0}%"></i></span><small>${esc(p.category || "Produit")} · ${money(p.sell)}</small></button>`,
-      )
-      .join("") || empty("Aucun produit.")
-  }</section><aside class="studio-transactions panel"><div class="studio-card-head"><div><h2>${admin() ? "Dernières transactions" : "Dernières commandes"}</h2><p>Historique récent</p></div>${action("nav", "", "arrow", `data-page="${admin() ? "finance" : "orders"}" aria-label="Historique"`, "icon")}</div><div class="studio-transaction-head"><span>Opération</span><span>Montant</span></div>${history.length ? history.map((t) => `<div class="studio-transaction"><span class="studio-tx-icon">${ic(t.amount < 0 ? "up" : "down")}</span><div><strong>${esc(t.label)}</strong><small>${date(t.date)}</small></div><div class="right"><strong>${t.amount < 0 ? "− " : admin() ? "+ " : ""}${money(Math.abs(t.amount))}</strong><small>${esc(t.mode)}</small></div></div>`).join("") : empty("Aucune opération enregistrée.", "history")}</aside></div>`;
+    ...(isAdmin ? [["expense", "Dépense", "wallet", ""]] : []),
+    ["nav", "Historique", "history", 'data-page="' + (stocker() ? "movements" : "orders") + '"'],
+    ["more", "Plus", "more", ""],
+  ].slice(0, 5);
+  const clients = db.contacts.filter((c) => c.kind === "client").slice(0, 6);
+  const thumb = (p) => (safeImage(p.photo_url || p.photo) ? `<img src="${safeImage(p.photo_url || p.photo)}" alt="" loading="lazy" decoding="async" width="48" height="48">` : ic("box"));
+  const goal = (p) => {
+    const avail = p.qty - p.reserved, target = Math.max(p.qty, p.minimum * 2, 1), isLow = avail <= p.minimum;
+    return `<button class="rd-goal" data-action="product-detail" data-id="${esc(p.id)}"><span class="rd-thumb">${thumb(p)}</span><span class="rd-goal-body"><span class="rd-goal-top"><strong>${esc(p.name)}</strong><span><b>${number(avail)}</b> / ${number(target)}</span></span><span class="rd-track"><i class="${isLow ? "warm" : ""}" style="width:${Math.min(100, (Math.max(0, avail) / target) * 100)}%"></i></span><small>${isLow ? `Sous le seuil d’alerte (${number(p.minimum)})` : `${esc(p.category || "Produit")} · ${money(p.sell)}`}</small></span></button>`;
+  };
+  const others = products.filter((p) => !low.includes(p));
+  const goalLow = low.slice(0, 2), goalRest = others.slice(0, 4 - goalLow.length);
+  const cols = overviewColumns(m);
+  const legend = isAdmin ? ["Solde net", "Entrées", "Dépenses"] : ["Réservés", "Livrés", "Annulés"];
+  const tipBlocks = [3, 2, 1, 2, 3, 1, 2, 3, 2, 1, 3, 2, 0, 0, 2, 3];
+
+  return `<div class="rd-dashboard"><div class="rd-main">
+<section class="rd-overview"><div class="rd-overview-chart"><div class="rd-head"><div><strong class="rd-balance">${isAdmin ? money(db.cash?.total ?? net) : number(available)}</strong><p>${isAdmin ? "Solde actuel de caisse" : "Unités disponibles"}</p></div><div class="rd-head-tools">${isAdmin ? periodSelect("dashboard-period") : '<span class="rd-pill">12 mois</span>'}<div class="rd-toggle" role="group" aria-label="Type de graphique"><button data-action="chart-mode" data-mode="bars" class="${dashboardChartMode === "bars" ? "active" : ""}" aria-pressed="${dashboardChartMode === "bars"}" aria-label="Barres">${ic("bars")}</button><button data-action="chart-mode" data-mode="line" class="${dashboardChartMode === "line" ? "active" : ""}" aria-pressed="${dashboardChartMode === "line"}" aria-label="Courbes">${ic("line")}</button></div></div></div><div class="rd-legend">${legend.map((l, i) => `<span><i class="k${i}"></i>${l}</span>`).join("")}</div>${overviewChart(cols)}</div>
+<aside class="rd-stats"><div><span>${isAdmin ? "Entrées nettes" : "Stock physique"}</span><strong>${isAdmin ? money(m.incoming) : number(physical)}</strong><small class="up">${ic("trend")}${isAdmin ? "Encaissements − remboursements" : "Unités présentes"}</small></div><div><span>${isAdmin ? "Dépenses nettes" : "Stock réservé"}</span><strong>${isAdmin ? money(m.outgoing) : number(reserved)}</strong><small class="warm">${ic("trendDown")}${isAdmin ? "Paiements − corrections" : "À livrer aux clients"}</small></div><div><span>${isAdmin ? "Flux net de la période" : "Références actives"}</span><strong>${isAdmin ? money(net) : number(products.length)}</strong><small class="${!isAdmin || net >= 0 ? "up" : "warm"}">${ic(!isAdmin || net >= 0 ? "trend" : "trendDown")}${isAdmin ? "Entrées − dépenses" : "Dans le catalogue"}</small></div></aside></section>
+<div class="rd-row2"><section class="rd-card rd-limit"><div class="rd-card-head"><div><h2>Disponibilité du stock</h2><p>Unités disponibles sur le stock physique</p></div>${action("nav", "", "pencil", 'data-page="products" aria-label="Gérer le stock"', "rd-icon-btn")}</div><div class="rd-limit-track"><span style="width:${physical ? Math.min(100, (available / physical) * 100) : 0}%"></span></div><div class="rd-limit-labels"><strong>${number(available)} disponible(s)</strong><span>${number(physical)} en stock</span></div></section>
+<section class="rd-card rd-tips"><div class="rd-tips-copy"><h2>${low.length ? "Optimisez votre stock avec ces conseils" : "Votre stock est bien équilibré"}</h2><p>${low.length ? `${number(low.length)} référence(s) sont sous leur seuil d’alerte. Réapprovisionnez-les avant la rupture pour ne manquer aucune vente.` : `Aucune référence sous le seuil d’alerte. Pensez à compter régulièrement votre stock pour le garder fiable.`}</p>${action(low.length ? "alerts" : "nav", low.length ? "Voir les alertes" : "Voir le catalogue", "chevronRight", low.length ? "" : 'data-page="products"', "rd-link")}</div><div class="rd-blocks" aria-hidden="true">${tipBlocks.map((b) => `<i class="b${b}"></i>`).join("")}</div></section></div>
+<div class="rd-row3"><section class="rd-card rd-cost"><div class="rd-card-head"><div><h2>${isAdmin ? "Analyse des coûts" : "Votre catalogue"}</h2><p>${isAdmin ? "Dépenses de la période" : "Références par catégorie"}</p></div>${isAdmin ? periodSelect("dashboard-period-cost") : ""}</div><strong class="rd-value">${isAdmin ? money(m.outgoing) : number(products.length)}</strong><div class="rd-segments">${breakdownSum ? breakdown.map((c, i) => `<span style="flex:${c[1]};--tone:${tone(i, c[0])}" title="${esc(c[0])}"></span>`).join("") : "<span class=\"is-empty\"></span>"}</div><ul class="rd-legend-list">${breakdown.length ? breakdown.map((c, i) => `<li><span><i style="--tone:${tone(i, c[0])}"></i>${esc(c[0])}</span><b>${Math.round((c[1] / breakdownSum) * 100)}%</b></li>`).join("") : `<li class="muted">${isAdmin ? "Aucune dépense sur cette période." : "Aucun produit."}</li>`}</ul></section>
+<section class="rd-card rd-health"><div class="rd-card-head"><div><h2>Santé du stock</h2><p>État actuel</p></div><span class="rd-pill">${number(products.length)} réf.</span></div><strong class="rd-value">${isAdmin ? money(db.stock.value) : number(available)}</strong><small class="rd-delta">${ic("trend")}${isAdmin ? "Valeur du stock au coût moyen" : "unités disponibles"}</small><div class="rd-gauge">${gaugeSvg(healthy)}<div><strong>${db.stock.health == null ? "—" : number(healthy) + "%"}</strong><span>au-dessus du seuil</span></div></div><p class="rd-foot">${low.length ? `${number(low.length)} référence(s) en alerte, d’après le seuil défini sur chaque produit` : "Basé sur le seuil d’alerte défini pour chaque produit actif"}</p></section>
+<section class="rd-card rd-goals"><div class="rd-card-head"><div><h2>Suivi du stock</h2></div>${isAdmin ? action("new-product", "Produit", "plus", "", "rd-outline") : action("nav", "Voir", "arrow", 'data-page="products" aria-label="Voir le catalogue"', "rd-outline")}</div>${goalLow.length ? `<h3>À réapprovisionner</h3>${goalLow.map(goal).join("")}` : ""}${goalRest.length ? `<h3>${goalLow.length ? "Autres références" : "Catalogue"}</h3>${goalRest.map(goal).join("")}` : ""}${!products.length ? empty("Aucun produit.") : ""}</section></div>
+</div>
+<div class="rd-side"><section class="rd-card rd-mycard"><div class="rd-card-head"><div><h2>Ma boutique</h2><p>Actions rapides</p></div>${isAdmin ? action("new-product", "Produit", "plus", "", "rd-outline") : ""}</div><div class="rd-cards"><div class="rd-bankcard"><div class="rd-bc-top"><span>Stock disponible</span><b>${number(products.length)} réf.</b></div><span class="rd-chip" aria-hidden="true"></span><div class="rd-bc-number">•••• •••• <strong>${number(available)}</strong> unités</div><div class="rd-bc-bottom"><span>${esc(db.settings.shop)}</span><span>${esc(new Intl.DateTimeFormat("fr-FR", { day: "2-digit", month: "2-digit", timeZone: "Indian/Antananarivo" }).format(new Date()))}</span></div></div><div class="rd-bankcard alt"><div class="rd-bc-top"><span>${isAdmin ? "Caisse" : "Réservé"}</span></div><span class="rd-chip" aria-hidden="true"></span><div class="rd-bc-number">•••• •••• ${isAdmin ? money(db.cash?.total ?? 0) : number(reserved)}</div><div class="rd-bc-bottom"><span>${esc(db.me.name)}</span></div></div></div><div class="rd-actions">${actions.map(([a, l, i, extra]) => `<div>${action(a, "", i, extra + ' aria-label="' + l + '"', "rd-action")}<span>${l}</span></div>`).join("")}</div><div class="rd-quick-head"><h3>Clients récents</h3>${action("nav", "", "kebab", 'data-page="contacts" aria-label="Tous les contacts"', "rd-kebab")}</div><div class="rd-people">${clients.length ? clients.map((c, i) => `<button data-action="new-sale" title="Nouvelle vente"><span class="rd-avatar" style="--tone:${avatarTones[i % avatarTones.length]}">${esc(initials(c.name))}</span><span>${esc(c.name.split(" ")[0])}</span></button>`).join("") : `<p class="muted">Aucun client enregistré.</p>`}</div></section>
+<section class="rd-card rd-history"><div class="rd-card-head"><div><h2>${isAdmin ? "Transactions" : "Dernières commandes"}</h2></div>${action("nav", "Tout voir", "", `data-page="${isAdmin ? "finance" : "orders"}"`, "rd-pill rd-pill-btn")}</div><div class="rd-history-head"><span>${ic("sort")}Nom</span><span>Montant</span></div>${history.length ? history.map((t, i) => `<div class="rd-tx"><span class="rd-logo" style="--tone:${["#1f8f3a", "#1d6fd1", "#6b1530", "#121212", "#262626", "#c46a12"][i % 6]}">${esc(initials(t.who))}</span><div><strong>${esc(t.label)}</strong><small>${date(t.date)}</small></div><div class="right"><strong>${t.amount < 0 ? "− " : "+ "}${money(Math.abs(t.amount))}</strong><small class="${t.ok ? "ok" : "ko"}">${esc(t.status)}</small></div></div>`).join("") : empty("Aucune opération enregistrée.", "history")}</section></div>
+</div>`;
 }
 let profitPeriod = 'month', profitFrom = '', profitTo = '', profitData = null, profitError = '', profitRequest = 0;
 let profitSearch = '', profitSort = 'margin-desc', profitExpanded = false;
@@ -1737,11 +1684,6 @@ const clickActions = {
       ),
     );
   },
-  "dashboard-category"(b) {
-    dashboardCategory = b.dataset.category;
-    $("#view").innerHTML = views.dashboard();
-    arrangeDashboard();
-  },
   alerts() {
     const low = activeProducts().filter((p) => p.qty - p.reserved <= p.minimum);
     openModal(
@@ -1799,6 +1741,27 @@ const clickActions = {
     pending = null;
     modal.close();
     loginView();
+  },
+  "toggle-sales-menu"(b) {
+    salesMenuOpen = !b.closest(".rx-group").classList.contains("open");
+    b.closest(".rx-group").classList.toggle("open", salesMenuOpen);
+    b.setAttribute("aria-expanded", salesMenuOpen);
+  },
+  "toggle-sidebar"(b) {
+    sidebarCollapsed = !sidebarCollapsed;
+    try { localStorage.setItem("atom-sidebar-collapsed", sidebarCollapsed ? "1" : "0"); } catch {}
+    $(".rx-layout")?.classList.toggle("rx-collapsed", sidebarCollapsed);
+    b.setAttribute("aria-pressed", sidebarCollapsed);
+    b.title = sidebarCollapsed ? "Déplier le menu" : "Réduire le menu";
+  },
+  "hide-promo"() {
+    promoHidden = true;
+    try { sessionStorage.setItem("atom-promo-hidden", "1"); } catch {}
+    $(".rx-promo")?.remove();
+  },
+  "chart-mode"(b) {
+    dashboardChartMode = b.dataset.mode;
+    $("#view").innerHTML = views.dashboard();
   },
   more() {
     openModal(
@@ -2327,7 +2290,7 @@ document.addEventListener("change", (e) => {
     $("#products-results").innerHTML = productResults();
   }
   if (t.name === "discount_type") saleTotal();
-  if (t.id === "dashboard-period") {
+  if (["dashboard-period", "dashboard-period-cost"].includes(t.id)) {
     dashboardPeriod = t.value;
     $("#view").innerHTML = views.dashboard();
   }
