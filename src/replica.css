@@ -811,3 +811,35 @@ dialog.online-modal .modal-actions { position: sticky; bottom: -1px; background:
 .plabel-from strong { display: block; font-size: 11pt; }
 .plabel-from p { margin: 0.5mm 0 0; }
 @media print { #print-root .plabel { border-width: 2px; } #print-root .dslip-due, #print-root .plabel-region { print-color-adjust: exact; -webkit-print-color-adjust: exact; } }
+
+/* ---------- Reminders panel: collapsible ---------- */
+.d-reminders > summary.d-rem-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 12px 16px; cursor: pointer; list-style: none; }
+.d-reminders > summary.d-rem-head::-webkit-details-marker { display: none; }
+.d-reminders[open] > summary.d-rem-head { border-bottom: 1px solid var(--rx-line); }
+.d-reminders .d-rem-count { display: inline-flex; align-items: center; gap: 8px; }
+.d-reminders .d-rem-count .d-chev { width: 15px; height: 15px; transition: transform .15s; }
+.d-reminders[open] .d-rem-count .d-chev { transform: rotate(180deg); }
+
+/* ---------- One type scale for every search and filter field ---------- */
+.rx-layout :is(.search input, input[type=search], #pos-search, .global-search input) { font-size: 13px !important; line-height: 1.4; }
+.rx-layout :is(.search input, input[type=search], #pos-search, .global-search input)::placeholder { font-size: 13px !important; }
+.rx-layout :is(.toolbar, .d-toolbar, .sales-filters, .report-filters, .profit-range, .profit-product-filters) :is(input, select) { font-size: 13px !important; }
+
+/* ---------- Phones ---------- */
+@media (max-width: 760px) {
+  /* One column: cards keep their own height (no blank space under short cards). */
+  .d-list { grid-auto-rows: auto; }
+  /* The date chip crowds the title on phones (the date is also on every document): hidden there. */
+  .rx-layout .page-heading .today-label { display: none; }
+  .rx-layout .page-heading { gap: 10px; }
+  .d-toolbar { flex-wrap: wrap; }
+  .d-toolbar .search { min-width: 0; flex: 1 1 100%; }
+  .d-tabs { overflow-x: auto; flex-wrap: nowrap; scrollbar-width: none; max-width: 100%; }
+  .d-tabs::-webkit-scrollbar { display: none; }
+  .d-tabs > button { flex: 0 0 auto; }
+  .d-kpi strong { font-size: 18px; }
+  /* Forms use the same size as the rest of the app. */
+  .rx-layout #view :is(input:not([type=checkbox]):not([type=radio]), select, textarea) { font-size: 13px; }
+}
+/* Form fields (settings, account, modals' parent pages): same 13px as every other page. */
+.rx-layout #view form :is(input:not([type=checkbox]):not([type=radio]), select, textarea) { font-size: 13px; }

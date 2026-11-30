@@ -593,10 +593,10 @@ function sidebarHtml() {
 // Live updates replace markup: keep expanded panels and the focused search field as they were.
 function keepUi() {
   const a = document.activeElement;
-  return { open: [...document.querySelectorAll("details[data-keep][open]")].map((d) => d.dataset.keep), focus: a?.id && a.matches?.("input[type=search]") ? { id: a.id, start: a.selectionStart, end: a.selectionEnd } : null, scroll: [document.scrollingElement?.scrollTop || 0, $(".main")?.scrollTop || 0] };
+  return { open: [...document.querySelectorAll("details[data-keep][open]")].map((d) => d.dataset.keep), closed: [...document.querySelectorAll("details[data-keep]:not([open])")].map((d) => d.dataset.keep), focus: a?.id && a.matches?.("input[type=search]") ? { id: a.id, start: a.selectionStart, end: a.selectionEnd } : null, scroll: [document.scrollingElement?.scrollTop || 0, $(".main")?.scrollTop || 0] };
 }
 function restoreUi(ui) {
-  for (const k of ui.open) { const d = [...document.querySelectorAll("details[data-keep]")].find((x) => x.dataset.keep === k); if (d) d.open = true; }
+  for (const d of document.querySelectorAll("details[data-keep]")) { if (ui.open.includes(d.dataset.keep)) d.open = true; else if (ui.closed?.includes(d.dataset.keep)) d.open = false; }
   if (ui.focus) { const el = document.getElementById(ui.focus.id); if (el) { el.focus({ preventScroll: true }); try { el.setSelectionRange(ui.focus.start, ui.focus.end); } catch {} } }
   if (document.scrollingElement) document.scrollingElement.scrollTop = ui.scroll[0];
   if ($(".main")) $(".main").scrollTop = ui.scroll[1];
@@ -914,7 +914,7 @@ function exportProfits() {
 }
 
 /* ---------- Commandes en ligne, livraisons et livreurs ---------- */
-let board=null,boardError='',boardRequest=0,deliveryTab='to_assign',deliverySearch='',courierTab='todo';
+let board=null,boardError='',boardRequest=0,deliveryTab='all',deliverySearch='',courierTab='todo';
 let onlineCart=[],onlineQuery='',onlineCategory='',onlineLimit=48,onlineCartOpen=false;
 const newOnlineCustomer=()=>({client:'',phone:'',address:'',scheduled_at:'',payment:'on_delivery',mode:'Espèces',reference:'',delivery:'0',parcel:'no',region:'',transporter:'',note:''});
 let onlineCustomer=newOnlineCustomer();
@@ -993,7 +993,8 @@ function remindersHtml(){
  const list=deliveryReminders();
  if(!list.length)return '';
  const bad=list.filter(r=>r[0]==='bad').length;
- return `<section class="d-reminders" aria-label="Rappels"><header><span class="d-rem-title">${ic('bell')}Rappels</span><span class="d-rem-count">${list.length}${bad?` · <b>${bad} urgent${bad>1?'s':''}</b>`:''}</span></header><div class="d-rem-list">${list.map(([kind,text,tab])=>`<button type="button" class="d-reminder ${kind}" ${tab?`data-action="${courier()?'courier-tab':'delivery-tab'}" data-tab="${tab}"`:'disabled'}><span class="d-rem-icon">${ic(kind==='bad'?'alert':tab==='cash'?'wallet':'clock')}</span><span class="d-rem-text">${esc(text)}</span>${tab?`<span class="d-rem-go">Voir${ic('chevronRight')}</span>`:''}</button>`).join('')}</div></section>`;
+ // Open on wide screens; folded on phones so the deliveries stay in view (state kept across live refreshes).
+ return `<details class="d-reminders" data-keep="reminders" aria-label="Rappels" ${matchMedia('(min-width: 761px)').matches?'open':''}><summary class="d-rem-head"><span class="d-rem-title">${ic('bell')}Rappels</span><span class="d-rem-count">${list.length}${bad?` · <b>${bad} urgent${bad>1?'s':''}</b>`:''}${ic('chevron','d-chev')}</span></summary><div class="d-rem-list">${list.map(([kind,text,tab])=>`<button type="button" class="d-reminder ${kind}" ${tab?`data-action="${courier()?'courier-tab':'delivery-tab'}" data-tab="${tab}"`:'disabled'}><span class="d-rem-icon">${ic(kind==='bad'?'alert':tab==='cash'?'wallet':'clock')}</span><span class="d-rem-text">${esc(text)}</span>${tab?`<span class="d-rem-go">Voir${ic('chevronRight')}</span>`:''}</button>`).join('')}</div></details>`;
 }
 /* ----- Online order page ----- */
 const onlineSubtotal=()=>onlineCart.reduce((s,i)=>s+Math.round(i.expected_price*100)*i.qty,0)/100;
@@ -1085,13 +1086,13 @@ async function submitOnline(){
   const button=f?.querySelector('button[type=submit]');if(button)button.classList.add('is-loading');
   await save('delivery:online_order',d,async()=>{
    onlineCart=[];onlineCustomer=newOnlineCustomer();onlineFees=newOnlineFees();onlineDiscount={value:'',type:'amount'};onlineCartOpen=false;
-   page='deliveries';deliveryTab='to_assign';render();await loadBoard();
+   page='deliveries';deliveryTab='all';render();await loadBoard();
    notify('Livraison créée : elle attend un livreur dans « À assigner ».');
   });
  }catch(e){if(err){err.textContent=errorText(e);err.focus?.();}else notify(errorText(e),true);f?.reportValidity?.();}
 }
 /* ----- Delivery board (shop team) ----- */
-const D_TABS=[['to_assign','À assigner',o=>openOrder(o)&&o.delivery_status==='to_assign'],['active','En cours',o=>openOrder(o)&&['assigned','in_progress','postponed'].includes(o.delivery_status)],['parcels','Colis & accusés',o=>openOrder(o)&&o.parcel&&o.delivery_status==='shipped'],['issues','Échecs',o=>openOrder(o)&&o.delivery_status==='failed'],['done','Terminées',o=>!openOrder(o)]];
+const D_TABS=[['all','Toutes',()=>true],['to_assign','À assigner',o=>openOrder(o)&&o.delivery_status==='to_assign'],['active','En cours',o=>openOrder(o)&&['assigned','in_progress','postponed'].includes(o.delivery_status)],['parcels','Colis & accusés',o=>openOrder(o)&&o.parcel&&o.delivery_status==='shipped'],['issues','Échecs',o=>openOrder(o)&&o.delivery_status==='failed'],['done','Terminées',o=>!openOrder(o)]];
 const D_TONE={to_assign:'warn',assigned:'info',in_progress:'info',postponed:'warn',failed:'bad',shipped:'info',delivered:'ok',cancelled:'bad'};
 function dSteps(o){
  const st=o.delivery_status,labels=o.parcel?['Créée','Assignée','Expédiée','Reçue']:['Créée','Assignée','En route','Livrée'];
@@ -1160,12 +1161,13 @@ function deliveriesBoardView(){
  const cur=D_TABS.find(t=>t[0]===deliveryTab);
  const list=cur?board.orders.filter(cur[2]).filter(o=>!q||`${no(o)} ${o.client} ${o.phone} ${o.address} ${o.region} ${o.courier_name}`.toLowerCase().includes(q)):[];
  if(cur&&deliveryTab==='done')list.reverse();
+ if(deliveryTab==='all')list.sort((a,b)=>Number(!openOrder(a))-Number(!openOrder(b)));
  const sum=f=>board.orders.filter(f),cashDue=(board.couriers||[]).reduce((t,c)=>t+Number(c.cash?.due||0),0);
  const kpi=(k,l,v,sub,icon)=>`<button type="button" class="d-kpi ${deliveryTab===k?'active':''}" data-action="delivery-tab" data-tab="${k}"><span class="d-kpi-icon">${ic(icon)}</span><span class="d-kpi-label">${l}</span><strong>${v}</strong><small>${sub}</small></button>`;
- const stats=`<section class="d-kpis">${kpi('to_assign','À assigner',sum(D_TABS[0][2]).length,'en attente d’un livreur','users')}${kpi('active','En cours',sum(D_TABS[1][2]).length,'assignées ou en route','truck')}${kpi('parcels','Colis en transit',sum(D_TABS[2][2]).length,'accusé de réception attendu','box')}${kpi('cash','À récupérer',money(cashDue),'espèces chez les livreurs','wallet')}</section>`;
- return `${stats}${remindersHtml()}<div class="toolbar d-toolbar">${action('nav','Commande en ligne','plus','data-page="online"','primary')}<div class="search">${ic('search')}<input id="delivery-search" type="search" value="${esc(deliverySearch)}" placeholder="Facture, client, téléphone, livreur…" aria-label="Rechercher une livraison"></div>${action('board-reload','Actualiser','refresh')}</div>
- <div class="d-tabs" role="tablist">${tabs.map(([k,l,f])=>{const count=f?board.orders.filter(f).length:0;return `<button type="button" role="tab" data-action="delivery-tab" data-tab="${k}" class="${deliveryTab===k?'active':''}" aria-selected="${deliveryTab===k}">${l}${f&&k!=='done'&&count?`<b>${count}</b>`:''}</button>`;}).join('')}</div>
- ${deliveryTab==='cash'?cashPanel():`<div class="sales-list d-list">${list.map(o=>deliveryCard(o)).join('')||empty(deliveryTab==='to_assign'?'Aucune livraison en attente d’assignation.':'Aucune livraison dans cette liste.','orders')}</div>`}`;
+ const stats=`<section class="d-kpis">${kpi('to_assign','À assigner',sum(D_TABS[1][2]).length,'en attente d’un livreur','users')}${kpi('active','En cours',sum(D_TABS[2][2]).length,'assignées ou en route','truck')}${kpi('parcels','Colis en transit',sum(D_TABS[3][2]).length,'accusé de réception attendu','box')}${kpi('cash','À récupérer',money(cashDue),'espèces chez les livreurs','wallet')}</section>`;
+ return `${stats}${remindersHtml()}<div class="toolbar d-toolbar">${action('nav','Commande en ligne','plus','data-page="online"','primary')}<div class="search">${ic('search')}<input id="delivery-search" type="search" value="${esc(deliverySearch)}" placeholder="Facture, client, téléphone, livreur…" aria-label="Rechercher une livraison"></div></div>
+ <div class="d-tabs" role="tablist">${tabs.map(([k,l,f])=>{const count=f?board.orders.filter(f).length:0;return `<button type="button" role="tab" data-action="delivery-tab" data-tab="${k}" class="${deliveryTab===k?'active':''}" aria-selected="${deliveryTab===k}">${l}${f&&k!=='done'&&k!=='all'&&count?`<b>${count}</b>`:''}</button>`;}).join('')}</div>
+ ${deliveryTab==='cash'?cashPanel():`<div class="sales-list d-list">${list.map(o=>deliveryCard(o)).join('')||empty(deliveryTab==='all'?'Aucune livraison pour le moment.':deliveryTab==='to_assign'?'Aucune livraison en attente d’assignation.':'Aucune livraison dans cette liste.','orders')}</div>`}`;
 }
 /* ----- Driver interface ----- */
 function courierView(){
@@ -1175,7 +1177,7 @@ function courierView(){
  const list=courierTab==='done'?done:open;
  const toCollect=open.filter(o=>!o.parcel).reduce((s,o)=>s+dueOf(o),0);
  return `<section class="d-kpis d-kpis-3"><div class="d-kpi"><span class="d-kpi-icon">${ic('truck')}</span><span class="d-kpi-label">Livraisons à faire</span><strong>${open.length}</strong><small>assignées à vous</small></div><div class="d-kpi"><span class="d-kpi-icon">${ic('cash')}</span><span class="d-kpi-label">À encaisser</span><strong>${money(toCollect)}</strong><small>sur ces livraisons</small></div><div class="d-kpi ${Number(cash.due)>0?'attn':''}"><span class="d-kpi-icon">${ic('wallet')}</span><span class="d-kpi-label">À remettre</span><strong>${money(cash.due||0)}</strong><small>espèces dues à la boutique</small></div></section>${remindersHtml()}
- <div class="d-toolbar"><div class="d-tabs" role="tablist">${[['todo','À faire',open.length],['done','Terminées',0]].map(([k,l,c])=>`<button type="button" role="tab" data-action="courier-tab" data-tab="${k}" class="${courierTab===k||(k==='todo'&&courierTab==='cash')?'active':''}" aria-selected="${courierTab===k}">${l}${c?`<b>${c}</b>`:''}</button>`).join('')}</div>${action('board-reload','Actualiser','refresh')}</div>
+ <div class="d-toolbar"><div class="d-tabs" role="tablist">${[['todo','À faire',open.length],['done','Terminées',0]].map(([k,l,c])=>`<button type="button" role="tab" data-action="courier-tab" data-tab="${k}" class="${courierTab===k||(k==='todo'&&courierTab==='cash')?'active':''}" aria-selected="${courierTab===k}">${l}${c?`<b>${c}</b>`:''}</button>`).join('')}</div></div>
  <div class="sales-list d-list d-list-courier">${list.map(o=>deliveryCard(o,true)).join('')||empty(courierTab==='done'?'Aucune livraison terminée ces 30 derniers jours.':'Aucune livraison assignée pour le moment.','orders')}</div>`;
 }
 /* ----- Modals ----- */
@@ -1327,7 +1329,7 @@ function cancelledView(){
  return `<section class="d-kpis"><div class="d-kpi"><span class="d-kpi-icon">${ic('close')}</span><span class="d-kpi-label">Annulations</span><strong>${a.cancelled.length}</strong><small>sur ${a.cur.length} commandes · ${auditDays} jours</small></div><div class="d-kpi ${a.rate>=10?'attn':''}"><span class="d-kpi-icon">${ic('trend')}</span><span class="d-kpi-label">Taux d’annulation</span><strong>${a.rate} %</strong><small>période précédente : ${a.prevRate} %</small></div><div class="d-kpi"><span class="d-kpi-icon">${ic('orders')}</span><span class="d-kpi-label">Montant annulé</span><strong>${money(lost)}</strong><small>ventes perdues</small></div><div class="d-kpi"><span class="d-kpi-icon">${ic('wallet')}</span><span class="d-kpi-label">Remboursé</span><strong>${money(a.refunded)}</strong><small>aux clients</small></div></section>
  <section class="d-panel agent"><header class="d-panel-head"><div class="agent-title"><span class="agent-icon">${ic('bolt')}</span><div><h2>Agent d’analyse des ventes</h2><p>Analyse automatique des ${auditDays} derniers jours · mise à jour en direct</p></div></div><div class="agent-score ${tone}"><strong>${a.score}</strong><span>/100<br>santé des ventes</span></div></header>
  ${a.findings.length?`<div class="agent-list">${a.findings.map(f=>`<article class="agent-item ${lv[f.level][1]}"><span class="agent-dot">${ic(lv[f.level][2])}</span><div><div class="agent-meta"><span class="d-status ${lv[f.level][1]}"><i></i>${lv[f.level][0]}</span><small>${esc(f.area)}</small></div><strong>${esc(f.title)}</strong><p>${esc(f.detail)}</p><p class="agent-advice">${ic('arrow')}<span>${esc(f.advice)}</span></p></div></article>`).join('')}</div>`:`<div class="agent-ok">${ic('check')}<span>Aucune faille détectée sur la période. Continuez ainsi !</span></div>`}</section>
- <div class="d-toolbar"><div class="d-tabs" role="tablist">${[[30,'30 j'],[90,'90 j'],[180,'6 mois'],[365,'12 mois']].map(([d,l])=>`<button type="button" role="tab" data-action="audit-days" data-days="${d}" class="${auditDays===d?'active':''}" aria-selected="${auditDays===d}">${l}</button>`).join('')}</div><div class="search">${ic('search')}<input id="audit-search" type="search" value="${esc(auditQuery)}" placeholder="Facture, client, motif, livreur…" aria-label="Rechercher une annulation"></div>${action('audit-reload','Actualiser','refresh')}</div>
+ <div class="d-toolbar"><div class="d-tabs" role="tablist">${[[30,'30 j'],[90,'90 j'],[180,'6 mois'],[365,'12 mois']].map(([d,l])=>`<button type="button" role="tab" data-action="audit-days" data-days="${d}" class="${auditDays===d?'active':''}" aria-selected="${auditDays===d}">${l}</button>`).join('')}</div><div class="search">${ic('search')}<input id="audit-search" type="search" value="${esc(auditQuery)}" placeholder="Facture, client, motif, livreur…" aria-label="Rechercher une annulation"></div></div>
  ${cats.length>1?`<div class="d-tabs cat-tabs">${['',...cats].map(c=>`<button type="button" data-action="audit-category" data-category="${esc(c)}" class="${auditCategory===c?'active':''}">${esc(c||'Tous les motifs')}${c?`<b>${a.cancelled.filter(o=>(o.cancel_category||'Non renseigné')===c).length}</b>`:''}</button>`).join('')}</div>`:''}
  <section class="d-panel"><header class="d-panel-head"><div><h2>Commandes annulées</h2><p>${list.length} commande(s) · motif, remboursement et responsable</p></div></header>${list.length?`<div class="cx-list">${list.map(o=>`<article class="cx-row"><span class="d-avatar">${esc(initials(o.client))}</span><div class="cx-main"><div class="cx-head"><strong>${esc(o.client)}</strong><small>${esc(no(o))} · ${o.channel==='online'?'En ligne':'Caisse'}${o.courier_name?` · ${esc(o.courier_name)}`:''}${o.region?` · ${esc(o.region)}`:''}</small></div><div class="cx-reason"><span class="d-status bad"><i></i>${esc(o.cancel_category||'Non renseigné')}</span><span>${esc(o.cancel_reason||'Motif non renseigné (annulation importée)')}</span></div><small class="cx-by">Annulée ${o.cancelled_at?esc(mgDate(o.cancelled_at)):''}${o.cancelled_by?` par ${esc(o.cancelled_by)}`:''} · commande du ${esc(mgDate(o.created_at))}</small></div><dl class="cx-figures"><div><dt>Montant</dt><dd>${money(o.total)}</dd></div><div><dt>Remboursé</dt><dd>${Number(o.refunded)>0?`${money(o.refunded)}<small>${esc(o.refund_mode)}</small>`:'—'}</dd></div></dl>${action('invoice','','print',`data-id="${esc(o.id)}" aria-label="Facture ${esc(no(o))}" title="Facture"`,'icon')}</article>`).join('')}</div>`:empty('Aucune commande annulée pour ce filtre.','check')}</section>`;
 }
@@ -2468,7 +2470,7 @@ const forms = {
     const total=checkoutTotal();if(total<0||Number(d.paid)>total)throw new Error('Montants invalides.');
     await save('sale',d,async result=>{
       cart=[];posCartOpen=false;posCustomer=newPosCustomer();
-      if(d.distribution==='delivery'){page='deliveries';deliveryTab='to_assign';await loadBoard(false);render();notify('Commande ajoutée aux livraisons.');}
+      if(d.distribution==='delivery'){page='deliveries';deliveryTab='all';await loadBoard(false);render();notify('Commande ajoutée aux livraisons.');}
       else {page='pos';render();notify('Vente enregistrée.');await clickActions.print({dataset:{id:result.id}});}
     });
   },
