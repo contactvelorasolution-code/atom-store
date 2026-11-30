@@ -1,5 +1,5 @@
 import {createClient} from 'npm:@supabase/supabase-js@2.119.0';
-import {productImageQuery,exactImageQueries,productTerms,scoreImageCandidate,parseBingImages} from '../../../src/image-keywords.js';
+import {productImageQuery,topImageQuery,exactImageQueries,productTerms,scoreImageCandidate,parseBingImages} from '../../../src/image-keywords.js';
 const bingImageHost=(host:string)=>host==='th.bing.com'||/^tse[0-9]\.mm\.bing\.net$/.test(host);
 const origins=new Set(['https://atom-store-pi.vercel.app','https://atom-store-contactvelorasolution-3816.vercel.app']);
 const plain=(v:unknown)=>String(v||'').replace(/<[^>]*>/g,' ').replace(/&[^;]+;/g,' ').replace(/\s+/g,' ').trim().slice(0,600);
@@ -68,6 +68,13 @@ Deno.serve(async req=>{
  }));
  ranked.sort((a,b)=>Number(b.strong)-Number(a.strong)||b.score-a.score);
  const exact=ranked.filter(r=>r.strong);
+ // 0. Proven approach first: Bing's top image for a short precise query (name + English type, fr-FR market).
+ const top=(v:number)=>{const query=topImageQuery(product,v),url=new URL('https://tse1.mm.bing.net/th');url.search=new URLSearchParams({q:query,w:'800',h:'600',c:'7',rs:'1',p:'0',pid:'1.7',mkt:'fr-FR',adlt:'strict'}).toString();return {url:url.href,alt:'',source:'https://www.bing.com/images/search?q='+encodeURIComponent(query),title:query,license:'Droits définis par le site source',license_url:'',author:'Bing Images · meilleur résultat',query,variant:v,exact:true,top:true};};
+ if(b.mode!=='verified'){
+  const verified=exact.slice(variant,variant+3).map((r,i)=>({url:thumbUrl(r.turl)||r.murl,alt:r.murl&&thumbUrl(r.turl)?r.murl:'',source:r.purl||'',title:r.t||r.query,license:'Droits définis par le site source',license_url:'',author:'Bing Images · résultat vérifié',query:r.query,variant:variant+i,exact:true}));
+  const candidates=[top(variant),...verified,top(variant+1),top(variant+2),top(variant+3)];
+  return reply(200,{candidates,provider:'Bing Images · meilleur résultat',query:candidates[0].query,matches:exact.length});
+ }
  if(exact.length){
   const candidates=exact.slice(variant,variant+8).map((r,i)=>{
    const page=(()=>{try{const u=new URL(r.purl);return u.protocol==='https:'?u:null;}catch{return null;}})();

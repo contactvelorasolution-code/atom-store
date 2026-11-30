@@ -1421,13 +1421,9 @@ async function findProductPhoto(product, requireExact = false) {
    try{image=await imageApi({action:'download',url:candidate.url});}
    catch(e){if(!candidate.alt)throw e;image=await imageApi({action:'download',url:candidate.alt});}
    stage='Traitement de la photo';
-   let dataUri;
-   try{dataUri=await whiteProductPhoto(image.data_uri);}
-   catch(e){
-    // An exact match on a non-white background is kept as a fallback rather than replaced by a wrong product.
-    if(candidate.exact&&!fallback){const fit=await whiteProductPhoto(image.data_uri,false),sig=await productPhotoSignature(fit);if(!previous.some(p=>sameProductPhoto(p,sig)))fallback={dataUri:fit,signature:sig,candidate};}
-    throw e;
-   }
+   // The top result is kept as found, whatever its background: rejecting photos that are not on a
+   // white background used to discard the right product in favour of a lower, often wrong, result.
+   const dataUri=await whiteProductPhoto(image.data_uri,false);
    const signature=await productPhotoSignature(dataUri);
    if(previous.some(p=>sameProductPhoto(p,signature))){duplicates++;continue;}
    remember(candidate,signature);

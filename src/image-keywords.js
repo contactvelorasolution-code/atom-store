@@ -113,3 +113,52 @@ export function parseBingImages(html) {
  }
  return out;
 }
+
+/* ---------- Top-result query (proven approach: Bing's first image for a precise, short query) ----------
+   Name with compacted model + the English product type, no generic suffix on the first variant:
+   words like "white background" or "product photo" pull generic stock pictures instead of the model. */
+const TOP_PC_KINDS = [
+ [/tablet|tablette|convertible|x360|flip|yoga|2.?en.?1|2.?in.?1|detachable|d[eé]tachable|surface pro/i, ['2-in-1 tablet PC', 'convertible laptop tablet', '2-in-1 laptop', 'detachable tablet laptop']],
+ [/all.?in.?one|tout.?en.?un|\baio\b/i, ['all in one desktop computer', 'all in one PC', 'all in one computer screen', 'AIO desktop PC']],
+ [/mini.?(uc|pc)\b|\bnuc\b|micro.?pc|tiny/i, ['mini PC', 'mini desktop computer', 'mini PC small form factor', 'tiny desktop PC']],
+ [/\buc\b|unit[ée] centrale|desktop|\btour\b|tower|\bsff\b/i, ['desktop computer PC tower', 'desktop PC product image', 'computer case tower', 'desktop PC']],
+ [/gaming|gamer|\btuf\b|\brog\b|nitro|predator|omen|legion|victus|alienware|katana/i, ['gaming laptop', 'gaming laptop notebook PC', 'gaming laptop front view', 'gaming notebook']],
+ [/ordinateur portable|laptop|notebook|thinkpad|latitude|elitebook|probook|ideapad|vivobook|zenbook|macbook|pavilion|inspiron|aspire|thinkbook|toughbook|chromebook/i, ['laptop notebook PC', 'notebook computer product image', 'laptop', 'laptop front view']],
+];
+const TOP_TYPES = [
+ [/rehausseur|riser/, 'laptop stand riser'], [/prot[eé]ge.?clavier/, 'laptop keyboard cover protector'], [/tapis|mouse ?pad/, 'mouse pad'],
+ [/powerbank|power ?bank|batterie externe/, 'power bank'], [/batt/, 'laptop battery'],
+ [/chargeur.*type.?c|type.?c.*chargeur/, 'USB-C charger'], [/chargeur|alimentation|adapter? secteur/, 'charger power adapter'],
+ [/clavier|azerty|keyboard/, 'keyboard'], [/souris|mouse/, 'computer mouse'],
+ [/[eé]cran.*pin|dalle/, 'laptop LCD screen panel'], [/moniteur|[eé]cran|monitor/, 'computer monitor'],
+ [/disque|ssd|hdd|nvme|m\.?2\b/, 'SSD hard drive'], [/\bram\b|barrette/, 'RAM memory module'],
+ [/cooling ?pad|refroidisseur/, 'laptop cooling pad'], [/ventirad|ventilateur|\bfan\b/, 'PC cooling fan'],
+ [/casque|headset/, 'headset'], [/[eé]couteur|air ?pod|earphone|earbud/, 'earphones'], [/enceinte|haut.?parleur|speaker/, 'speaker'],
+ [/microphone|\bmicro\b/, 'microphone'], [/webcam/, 'webcam'], [/manette|gamepad/, 'gamepad controller'],
+ [/routeur|router|modem/, 'wifi router'], [/r[eé]p[eé]teur|repeater/, 'wifi repeater'], [/switch/, 'network switch'],
+ [/dongle|capteur wifi|nano wifi/, 'USB wifi dongle'], [/\bhub\b|[4-9].?en.?1|[4-9].?in.?1/, 'USB hub'],
+ [/otg|adaptateur|adapter|convertisseur|docking/, 'adapter'], [/c[aâ]ble|cable|cordon/, 'cable'], [/multiprise|rallonge/, 'power strip'],
+ [/housse|sacoche|sleeve/, 'laptop sleeve bag'], [/sac [aà] dos|backpack/, 'laptop backpack'], [/support|stand|bras/, 'stand'],
+ [/onduleur|\bups\b/, 'UPS'], [/stabilisateur|r[eé]gulateur/, 'voltage stabilizer'], [/imprimante|printer/, 'printer'],
+ [/cartouche|encre|toner/, 'ink cartridge'], [/cl[eé] usb|flash ?drive/, 'USB flash drive'], [/carte m[eé]moire|micro ?sd|sd card/, 'memory card'],
+ [/lampe|led|ampoule/, 'LED light'], [/montre|watch/, 'smartwatch'], [/tablette|tablet/, 'tablet'],
+ [/t[eé]l[eé]phone|smartphone|iphone|galaxy|redmi|tecno|infinix|itel/, 'smartphone'],
+];
+const TOP_QUALIF = [[/m[eé]cani/i, 'mechanical'], [/sans.?fil|wireless|bluetooth/i, 'wireless'], [/filaire|wired/i, 'wired'], [/nvme/i, 'NVMe'], [/\bsata\b/i, 'SATA'],
+ [/\brgb\b/i, 'RGB'], [/type.?c|usb.?c/i, 'USB-C'], [/hdmi/i, 'HDMI'], [/\bvga\b/i, 'VGA'], [/rj45|ethernet/i, 'RJ45'], [/pliable|foldable/i, 'foldable'], [/r[eé]glable|adjustable/i, 'adjustable']];
+// "W519 L" → "W519L": a lone letter after digits belongs to the model reference.
+const compactModel = s => s.split(/\s+/).reduce((acc, t) => { if (acc.length && /^[A-Za-z]{1,2}$/.test(t) && /\d$/.test(acc[acc.length - 1])) acc[acc.length - 1] += t; else acc.push(t); return acc; }, []).join(' ');
+export function topImageQuery(product, variant = 0) {
+ const clean = v => String(v || '').replace(/[^\p{L}\p{N}+.\-/ ]/gu, ' ').replace(/\s+/g, ' ').trim();
+ // Specs (8 Go, 256 Go SSD, i5 8th…) drift towards other models: the first query keeps only the name.
+ const name = compactModel(clean(product.name).replace(/\b\d+([.,]\d+)?\s*(go|gb|to|tb|mo|mb|ghz|mhz)\b/gi, ' ').replace(/\b(i[3579]|ryzen\s*[3579])(\s*[-–]?\s*\d{1,2}(th|e|[eè]me|gen)?)?\b/gi, ' ').replace(/\b(ram|ssd|hdd|emmc|neuf|neuve|occasion|reconditionn[ée]e?|original|origine)\b/gi, ' ').replace(/\s+/g, ' ').trim());
+ const hay = `${product.name || ''} ${product.category || ''}`.toLowerCase(), low = name.toLowerCase(), v = Math.abs(variant || 0);
+ const kind = TOP_PC_KINDS.find(([re]) => re.test(hay));
+ let type = '';
+ if (kind) type = kind[1][v % kind[1].length];
+ else { const hit = TOP_TYPES.find(([re]) => re.test(hay)); type = hit ? hit[1] : ''; }
+ if (type && type.toLowerCase().split(' ').every(w => low.includes(w))) type = '';
+ const qual = kind ? [] : TOP_QUALIF.filter(([re]) => re.test(hay)).map(([, w]) => w).filter(w => !`${low} ${type.toLowerCase()}`.includes(w.toLowerCase()));
+ const extra = kind ? '' : ['', ' product photo', ' white background', ' original'][v % 4];
+ return `${name} ${qual.join(' ')} ${type}${extra}`.replace(/\s+/g, ' ').trim().slice(0, 300);
+}
