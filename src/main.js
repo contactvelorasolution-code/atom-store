@@ -212,10 +212,10 @@ const safeImage = (v) =>
     ? esc(v)
     : "";
 const pendingKey = () => `atom-pending-${session?.user.id}`;
-function notify(message, error = false) {
+function notify(message, error = false, live = false) {
   clearTimeout(toastTimer);
   const t = $("#toast");
-  t.innerHTML = `<span class="toast-icon">${ic(error ? "alert" : "check")}</span><span class="toast-text"><strong>${error ? "Action impossible" : "C’est fait"}</strong><span>${esc(message)}</span></span><i class="toast-bar"></i>`;
+  t.innerHTML = `<span class="toast-icon${live ? " live" : ""}">${ic(error ? "alert" : live ? "bell" : "check")}</span><span class="toast-text"><strong>${error ? "Action impossible" : live ? "Mise à jour en direct" : "C’est fait"}</strong><span>${esc(message)}</span></span><i class="toast-bar"></i>`;
   t.className = "";
   void t.offsetWidth;
   t.className = "visible" + (error ? " error" : "");
@@ -588,8 +588,19 @@ function sidebarHtml() {
   const sub = (id, text, count = 0, icon = "orders") => allowed(id) ? `<li><button data-action="nav" data-page="${id}" class="${page === id ? "active" : ""}" ${page === id ? 'aria-current="page"' : ""} title="${esc(text)}">${ic(icon)}<span>${esc(text)}</span>${count ? `<b class="rx-count">${count > 99 ? "99+" : count}</b>` : ""}</button></li>` : "";
   return `<aside class="sidebar rx-sidebar"><div class="brand text-brand">${wordmark()}<span class="rx-brand-mini" aria-hidden="true">${esc(brandName().trim().charAt(0).toUpperCase())}</span></div><nav class="rx-nav" aria-label="Navigation principale">${item("courier", "box", "Mes livraisons")}${item("dashboard", "grid", "Tableau de bord")}${item("products", "box")}${courier() ? "" : `<div class="rx-group ${open ? "open" : ""} ${salesPages.includes(page) ? "current" : ""}"><button class="rx-nav-item rx-group-toggle" data-action="toggle-sales-menu" aria-expanded="${open}" title="Ventes">${ic("swap")}<span>Ventes</span>${ic("chevron", "rx-chevron")}</button><ul class="rx-sub">${sub("orders", "Historique")}${sub("online", "Commande en ligne", 0, "plus")}${sub("deliveries", "Livraisons", toDeliver, "box")}${sub("pos", "Point de vente", 0, "wallet")}</ul></div>`}${item("finance", "cash", "Caisse")}${item("movements", "history")}${item("profits", "chart")}${item("contacts", "users")}</nav><hr class="rx-divider"><nav class="rx-nav" aria-label="Compte et configuration">${item("settings", "book")}${item("account", "support")}</nav><div class="rx-side-bottom">${!promoHidden && allowed("pos") && page !== "pos" ? `<div class="rx-promo"><div class="rx-promo-head"><span class="rx-promo-icon">${ic("bolt")}</span><button class="rx-promo-close" data-action="hide-promo" aria-label="Masquer">${ic("close")}</button></div><strong>Passez à la caisse !</strong><p>Encaissez une vente en quelques secondes depuis le point de vente.</p><button class="rx-promo-btn" data-action="nav" data-page="pos">Ouvrir la caisse</button></div>` : ""}<button class="rx-collapse" data-action="toggle-sidebar" aria-pressed="${sidebarCollapsed}" title="${sidebarCollapsed ? "Déplier le menu" : "Réduire le menu"}">${ic("collapse")}<span>Réduire le menu</span></button><button class="rx-logout" data-action="logout" title="Se déconnecter">${ic("logout")}<span>Se déconnecter</span></button></div></aside>`;
 }
+// Live updates replace markup: keep expanded panels and the focused search field as they were.
+function keepUi() {
+  const a = document.activeElement;
+  return { open: [...document.querySelectorAll("details[data-keep][open]")].map((d) => d.dataset.keep), focus: a?.id && a.matches?.("input[type=search]") ? { id: a.id, start: a.selectionStart, end: a.selectionEnd } : null, scroll: [document.scrollingElement?.scrollTop || 0, $(".main")?.scrollTop || 0] };
+}
+function restoreUi(ui) {
+  for (const k of ui.open) { const d = [...document.querySelectorAll("details[data-keep]")].find((x) => x.dataset.keep === k); if (d) d.open = true; }
+  if (ui.focus) { const el = document.getElementById(ui.focus.id); if (el) { el.focus({ preventScroll: true }); try { el.setSelectionRange(ui.focus.start, ui.focus.end); } catch {} } }
+  if (document.scrollingElement) document.scrollingElement.scrollTop = ui.scroll[0];
+  if ($(".main")) $(".main").scrollTop = ui.scroll[1];
+}
 function render() {
-  const previousScroll = $(".workspace")?.scrollTop || 0;
+  const previousScroll = $(".workspace")?.scrollTop || 0, ui = keepUi();
   if (!db) return;
   if (!navigation.some(n => n[0] === page && navAllowed(n))) page = courier() ? "courier" : "dashboard";
   try { sessionStorage.setItem('atom-active-page-'+session.user.id,page); } catch {}
@@ -610,6 +621,7 @@ function render() {
     )
     .join("")}</nav></div>`;
   arrangeDashboard();
+  restoreUi(ui);
   if ($(".workspace")) $(".workspace").scrollTop = previousScroll;
   updateSyncStatus();
 }
@@ -918,12 +930,24 @@ const nowMg=()=>{const p=new Intl.DateTimeFormat('sv-SE',{timeZone:'Indian/Antan
 async function loadBoard(show=true){
  if(!session)return;
  const request=++boardRequest,uid=session.user.id,first=!board;boardError='';
- try{const {data,error}=await client.rpc('atom_delivery_board');if(error)throw error;if(request!==boardRequest||uid!==session?.user.id)return;board=data;for(const o of data.orders)orderCache.set(o.id,o);}
+ try{const {data,error}=await client.rpc('atom_delivery_board');if(error)throw error;if(request!==boardRequest||uid!==session?.user.id)return;const before=board;board=data;for(const o of data.orders)orderCache.set(o.id,o);if(before)announceBoardChanges(before,data);}
  catch(e){if(request!==boardRequest||uid!==session?.user.id)return;boardError=errorText(e);}
  if(!show||modal.open||!$('#view'))return;
- if(page==='deliveries'||page==='courier')$('#view').innerHTML=views[page]();
+ if(page==='deliveries'||page==='courier'){const ui=keepUi();$('#view').innerHTML=views[page]();restoreUi(ui);}
  else if(page==='online'&&first)$('#view').innerHTML=views.online();
  updateReminderBell();
+}
+// Live board updates from other people (SSE): tell the user what changed without a manual refresh.
+function announceBoardChanges(before,after){
+ const prev=new Map(before.orders.map(o=>[o.id,o])),me=db?.me.name,news=[];
+ for(const o of after.orders){
+  const p=prev.get(o.id),last=(o.delivery_log||[]).at(-1);
+  if(last?.by&&last.by===me)continue;
+  if(courier()){if(openOrder(o)&&o.courier_id===db.me.id&&(!p||p.courier_id!==o.courier_id))news.push(`Nouvelle livraison assignée : ${no(o)} · ${o.client}`);continue;}
+  if(!p){if(o.delivery_status==='to_assign')news.push(`Nouvelle livraison à assigner : ${no(o)} · ${o.client}`);continue;}
+  if(p.delivery_status!==o.delivery_status&&['in_progress','delivered','failed','postponed','shipped'].includes(o.delivery_status))news.push(`${no(o)} · ${o.client} : ${DSTATUS[o.delivery_status][0].toLowerCase()}${o.courier_name?` (${o.courier_name})`:''}`);
+ }
+ if(news.length)notify(news.length>1?`${news.length} mises à jour des livraisons. ${news[0]}`:news[0],false,true);
 }
 /* Reminders: unassigned, late, parcels awaiting acknowledgement, cash held by drivers. */
 function deliveryReminders(){
@@ -972,26 +996,41 @@ function onlineProducts(){
 function onlineCustomerForm(){
  const c=onlineCustomer,parcel=c.parcel==='yes',r=regionOf(c.region),paid=c.payment==='paid';
  const regions=board?.regions||[];
- return `<form id="online-order-form" class="pos-customer form online-form" novalidate>
+ return `<form id="online-order-form" class="form online-form" novalidate>
  <fieldset><legend>Client</legend><div class="pos-customer-row">${field('Nom du client','client',c.client,'text','required maxlength="200" list="online-clients" autocomplete="name"')}${field('Téléphone','phone',c.phone,'tel','required maxlength="100" autocomplete="tel"')}</div>
  <datalist id="online-clients">${db.contacts.filter(x=>x.kind==='client').map(x=>`<option value="${esc(x.name)}"></option>`).join('')}</datalist></fieldset>
  <fieldset><legend>Livraison</legend>
  <div class="d-choice" role="radiogroup" aria-label="Type d’envoi"><label><input type="radio" name="parcel" value="no" ${!parcel?'checked':''}><span>${ic('home')}Livraison à domicile<small>Antananarivo et environs</small></span></label><label><input type="radio" name="parcel" value="yes" ${parcel?'checked':''}><span>${ic('box')}Colis vers une région<small>Avec accusé de réception</small></span></label></div>
  ${parcel?`<label>Région de destination<select name="region" required><option value="">Choisir la région…</option>${regions.map(x=>`<option value="${esc(x.name)}" ${x.name===c.region?'selected':''}>${esc(x.name)} — ${esc(x.hub)} (${etaRange(x)})</option>`).join('')}</select></label>${r?`<div class="d-eta">${ic('calendar')}<span>Arrivée estimée depuis Antananarivo : <strong>${etaRange(r)}</strong> après l’expédition (${esc(r.hub)}).</span></div>`:''}${field('Transporteur prévu (facultatif)','transporter',c.transporter,'text','maxlength="120" placeholder="Coopérative, agence, compagnie…"')}`:''}
  ${field(parcel?'Adresse / ville de réception':'Adresse de livraison','address',c.address,'text','required maxlength="500" autocomplete="street-address"')}
- ${field('Date et heure souhaitées (facultatif)','scheduled_at',c.scheduled_at,'datetime-local',`min="${nowMg()}"`)}
- ${field('Frais de livraison (Ar)','delivery',c.delivery,'number','min="0" max="999999999" step="0.01"')}</fieldset>
+ <div class="form-row">${field('Date et heure souhaitées (facultatif)','scheduled_at',c.scheduled_at,'datetime-local',`min="${nowMg()}"`)}${field('Frais de livraison (Ar)','delivery',c.delivery,'number','min="0" max="999999999" step="0.01"')}</div></fieldset>
  <fieldset><legend>Paiement</legend>
  <div class="d-choice" role="radiogroup" aria-label="Paiement"><label><input type="radio" name="payment" value="on_delivery" ${!paid?'checked':''}><span>${ic('wallet')}Payé à la livraison<small>Encaissé par le livreur</small></span></label><label><input type="radio" name="payment" value="paid" ${paid?'checked':''}><span>${ic('check')}Déjà payé<small>Paiement reçu en ligne</small></span></label></div>
  ${paid?`<div class="form-row"><label>Mode de paiement<select name="mode">${options(PAY,c.mode)}</select></label>${field('Référence de paiement','reference',c.reference,'text','maxlength="120"')}</div>`:''}
- ${field('Note pour la livraison (facultatif)','note',c.note,'text','maxlength="300"')}</fieldset></form>`;
+ ${field('Note pour la livraison (facultatif)','note',c.note,'text','maxlength="300"')}</fieldset>
+ ${onlineSummaryHtml()}<div class="modal-error" role="alert" id="online-error"></div><div class="modal-actions">${action('close','Retour au panier')}<button class="btn primary" type="submit">${ic('check')}Confirmer la livraison</button></div></form>`;
+}
+function onlineSummaryHtml(){
+ const fee=Number(onlineCustomer.delivery)||0,count=onlineCart.reduce((t,i)=>t+i.qty,0);
+ return `<div class="online-summary" id="online-summary"><div><span>Articles (${count})</span><strong>${money(onlineSubtotal())}</strong></div><div><span>Livraison</span><strong>${money(fee)}</strong></div><div class="grand"><span>Total ${onlineCustomer.payment==='paid'?'payé':'à encaisser'}</span><strong>${money(onlineSubtotal()+fee)}</strong></div></div>`;
 }
 function onlineCartHtml(){
- const fee=Number(onlineCustomer.delivery)||0,total=onlineSubtotal()+fee;
- return `<div class="pos-cart-head"><h2>Panier <span>${onlineCart.reduce((s,i)=>s+i.qty,0)}</span></h2>${onlineCart.length?action('online-clear','Vider','close','','soft'):''}${action('online-toggle','','close','aria-label="Fermer le panier"','icon pos-close')}</div>
- <div class="pos-cart-lines">${onlineCart.map(i=>{const p=getP(i.id);return `<article class="pos-cart-line"><div><strong>${esc(p?.name||'Produit indisponible')}</strong><small>${money(i.expected_price)} / unité</small></div>${action('online-remove','','close',`data-id="${esc(i.id)}" aria-label="Retirer ${esc(p?.name)}"`,'icon')}<div class="pos-quantity">${action('online-qty','−','',`data-id="${esc(i.id)}" data-step="-1" aria-label="Diminuer"`)}<input type="number" min="1" max="${p?p.qty-p.reserved:0}" step="1" value="${i.qty}" data-online-qty="${esc(i.id)}" aria-label="Quantité ${esc(p?.name)}">${action('online-qty','+','',`data-id="${esc(i.id)}" data-step="1" aria-label="Augmenter"`)}</div><b>${money(Math.round(i.expected_price*100)*i.qty/100)}</b></article>`;}).join('')||empty('Choisissez les produits commandés par le client.','orders')}</div>
- ${onlineCustomerForm()}
- <div class="pos-cart-bottom"><div><span>Articles</span><strong>${money(onlineSubtotal())}</strong></div><div><span>Livraison</span><strong>${money(fee)}</strong></div><div class="grand"><span>Total</span><strong>${money(total)}</strong></div><div class="modal-error" role="alert" id="online-error"></div>${action('online-submit','Créer la livraison','check',onlineCart.length?'':'disabled','primary')}</div>`;
+ const count=onlineCart.reduce((s,i)=>s+i.qty,0);
+ return `<div class="pos-cart-head"><h2>Panier <span>${count}</span></h2>${onlineCart.length?action('online-clear','Vider','close','','soft'):''}${action('online-toggle','','close','aria-label="Fermer le panier"','icon pos-close')}</div>
+ <div class="pos-cart-lines">${onlineCart.map(i=>{const p=getP(i.id);return `<article class="pos-cart-line"><div><strong>${esc(p?.name||'Produit indisponible')}</strong><small>${money(i.expected_price)} / unité</small></div>${action('online-remove','','close',`data-id="${esc(i.id)}" aria-label="Retirer ${esc(p?.name)}"`,'icon')}<div class="pos-quantity">${action('online-qty','−','',`data-id="${esc(i.id)}" data-step="-1" aria-label="Diminuer"`)}<input type="number" min="1" max="${p?p.qty-p.reserved:0}" step="1" value="${i.qty}" data-online-qty="${esc(i.id)}" aria-label="Quantité ${esc(p?.name)}">${action('online-qty','+','',`data-id="${esc(i.id)}" data-step="1" aria-label="Augmenter"`)}</div><b>${money(Math.round(i.expected_price*100)*i.qty/100)}</b></article>`;}).join('')||`<div class="online-empty">${ic('orders')}<strong>Panier vide</strong><span>Cliquez sur les produits commandés par le client pour les ajouter.</span></div>`}</div>
+ <div class="online-cart-foot"><div class="online-cart-total"><span>Sous-total · ${count} article${count>1?'s':''}</span><strong>${money(onlineSubtotal())}</strong></div>${action('online-submit','Créer la livraison','arrow',onlineCart.length?'':'disabled','primary online-create')}</div>`;
+}
+function openOnlineModal(){
+ openModal('Informations de livraison',`<div id="online-modal-body">${onlineCustomerForm()}</div>`);
+ modal.classList.add('online-modal');
+ modal.addEventListener('close',()=>modal.classList.remove('online-modal'),{once:true});
+ $('#online-order-form [name=client]')?.focus();
+}
+function refreshOnlineModal(){
+ const body=$('#online-modal-body');if(!body)return;
+ const focus=document.activeElement?.name,type=document.activeElement?.type;
+ body.innerHTML=onlineCustomerForm();
+ if(focus){const el=type==='radio'?$(`#online-order-form [name="${focus}"]:checked`):$(`#online-order-form [name="${focus}"]`);el?.focus({preventScroll:true});}
 }
 function onlineMobileButton(){return action('online-toggle',`Panier · ${money(onlineSubtotal())}`,'orders','aria-controls="online-cart"','primary pos-mobile-cart');}
 function onlineView(){
@@ -1021,6 +1060,7 @@ async function submitOnline(){
   const total=onlineSubtotal()+fee,paid=c.payment==='paid';
   const d={client:c.client.trim(),phone:c.phone.trim(),address:c.address.trim(),scheduled_at:c.scheduled_at?mgInput(c.scheduled_at):'',delivery:fee,note:c.note.trim(),payment_timing:paid?'now':'on_delivery',paid:paid?total:0,mode:paid?c.mode:'Espèces',reference:paid?c.reference.trim():'',items:onlineCart.map(i=>({...i})),parcel,region:parcel?c.region:'',transporter:parcel?c.transporter.trim():''};
   if(err)err.textContent='';
+  const button=f?.querySelector('button[type=submit]');if(button)button.classList.add('is-loading');
   await save('delivery:online_order',d,async()=>{
    onlineCart=[];onlineCustomer=newOnlineCustomer();onlineCartOpen=false;
    page='deliveries';deliveryTab='to_assign';render();await loadBoard();
@@ -1077,15 +1117,15 @@ function deliveryCard(o,forCourier=false){
  </dl>
  ${o.status_reason&&['failed','postponed'].includes(st)?`<p class="d-callout ${st==='failed'?'bad':'warn'}">${ic(st==='failed'?'alert':'calendar')}<span><b>${st==='failed'?'Motif d’annulation':'Motif du report'}</b>${esc(o.status_reason)}</span></p>`:''}
  ${o.note?`<p class="d-callout">${ic('info')}<span><b>Note</b>${esc(o.note)}</span></p>`:''}
- ${items.length?`<details class="d-items" ${forCourier?'open':''}><summary>${ic('box')}<span>${count} article${count>1?'s':''}</span>${ic('chevron','d-chev')}</summary><ul>${items.map(i=>`<li><span>${esc(i.name)}</span><b>×${i.qty}</b></li>`).join('')}</ul></details>`:''}
- ${log.length&&!forCourier?`<details class="d-items d-log"><summary>${ic('history')}<span>Historique</span>${ic('chevron','d-chev')}</summary><ol>${log.map(l=>`<li><span>${esc(DSTATUS[l.status]?.[0]||l.status||'')}${l.note?' — '+esc(l.note):''}</span><small>${esc(mgDate(l.at))}${l.by?' · '+esc(l.by):''}</small></li>`).join('')}</ol></details>`:''}
+ ${items.length?`<details class="d-items" data-keep="i-${esc(o.id)}" ${forCourier?'open':''}><summary>${ic('box')}<span>${count} article${count>1?'s':''}</span>${ic('chevron','d-chev')}</summary><ul>${items.map(i=>`<li><span>${esc(i.name)}</span><b>×${i.qty}</b></li>`).join('')}</ul></details>`:''}
+ ${log.length&&!forCourier?`<details class="d-items d-log" data-keep="l-${esc(o.id)}"><summary>${ic('history')}<span>Historique</span>${ic('chevron','d-chev')}</summary><ol>${log.map(l=>`<li><span>${esc(DSTATUS[l.status]?.[0]||l.status||'')}${l.note?' — '+esc(l.note):''}</span><small>${esc(mgDate(l.at))}${l.by?' · '+esc(l.by):''}</small></li>`).join('')}</ol></details>`:''}
  ${main.length||more.length?`<footer class="d-actions">${main.join('')}${more.length?`<details class="d-menu"><summary class="btn" aria-label="Autres actions">${ic('more')}<span>Plus</span></summary><div class="d-menu-list">${more.join('')}</div></details>`:''}</footer>`:''}</article>`;
 }
 function cashPanel(){
  if(!board)return '';
  const rows=board.couriers||[];
  if(!rows.length)return `<section class="d-panel">${empty('Aucun livreur. Créez un compte « Livreur » dans Paramètres › Équipe.','users')}</section>`;
- return `<section class="d-panel"><header class="d-panel-head"><div><h2>Livreurs & encaissements</h2><p>Espèces encaissées à la livraison et remises à la boutique</p></div></header><div class="d-cash-list">${rows.map(c=>{const cash=c.cash||{};const due=Number(cash.due||0);return `<article class="d-cash-row"><div class="d-cash-who"><span class="d-avatar">${esc(initials(c.name))}</span><div><strong>${esc(c.name)}</strong><small>${c.open} livraison${c.open>1?'s':''} en cours${c.active?'':' · compte désactivé'}</small></div></div>${admin()?`<dl class="d-cash-figures"><div><dt>Encaissé</dt><dd>${money(cash.collected||0)}</dd></div><div><dt>Remis</dt><dd>${money(cash.remitted||0)}</dd></div><div class="${due>0?'due':''}"><dt>À récupérer</dt><dd>${money(due)}</dd></div></dl><div class="d-cash-act">${due>0?action('d-remit','Enregistrer une remise','wallet',`data-courier="${esc(c.id)}"`,'primary'):`<span class="d-status ok"><i></i>À jour</span>`}</div>`:''}${admin()&&cash.open_items?.length?`<details class="d-items d-cash-items"><summary>${ic('cash')}<span>${cash.open_items.length} encaissement${cash.open_items.length>1?'s':''} non remis</span>${ic('chevron','d-chev')}</summary><ol>${cash.open_items.map(i=>`<li><span>F-${String(i.no).padStart(4,'0')} · ${esc(i.client)}</span><b>${money(i.amount)}</b><small>${esc(mgDate(i.at))}</small></li>`).join('')}</ol></details>`:''}</article>`;}).join('')}</div></section>${admin()&&board.remittances?.length?`<section class="d-panel"><header class="d-panel-head"><div><h2>Dernières remises</h2><p>Les 15 plus récentes</p></div></header><div class="d-remit-list">${board.remittances.slice(0,15).map(m=>`<div class="d-remit"><span class="d-avatar sm">${esc(initials(m.courier_name))}</span><div><strong>${esc(m.courier_name)}</strong><small>${esc(mgDate(m.created_at))} · reçu par ${esc(m.actor_name)}${m.note?' · '+esc(m.note):''}</small></div><b>${money(m.amount)}</b></div>`).join('')}</div></section>`:''}`;
+ return `<section class="d-panel"><header class="d-panel-head"><div><h2>Livreurs & encaissements</h2><p>Espèces encaissées à la livraison et remises à la boutique</p></div></header><div class="d-cash-list">${rows.map(c=>{const cash=c.cash||{};const due=Number(cash.due||0);return `<article class="d-cash-row"><div class="d-cash-who"><span class="d-avatar">${esc(initials(c.name))}</span><div><strong>${esc(c.name)}</strong><small>${c.open} livraison${c.open>1?'s':''} en cours${c.active?'':' · compte désactivé'}</small></div></div>${admin()?`<dl class="d-cash-figures"><div><dt>Encaissé</dt><dd>${money(cash.collected||0)}</dd></div><div><dt>Remis</dt><dd>${money(cash.remitted||0)}</dd></div><div class="${due>0?'due':''}"><dt>À récupérer</dt><dd>${money(due)}</dd></div></dl><div class="d-cash-act">${due>0?action('d-remit','Enregistrer une remise','wallet',`data-courier="${esc(c.id)}"`,'primary'):`<span class="d-status ok"><i></i>À jour</span>`}</div>`:''}${admin()&&cash.open_items?.length?`<details class="d-items d-cash-items" data-keep="c-${esc(c.id)}"><summary>${ic('cash')}<span>${cash.open_items.length} encaissement${cash.open_items.length>1?'s':''} non remis</span>${ic('chevron','d-chev')}</summary><ol>${cash.open_items.map(i=>`<li><span>F-${String(i.no).padStart(4,'0')} · ${esc(i.client)}</span><b>${money(i.amount)}</b><small>${esc(mgDate(i.at))}</small></li>`).join('')}</ol></details>`:''}</article>`;}).join('')}</div></section>${admin()&&board.remittances?.length?`<section class="d-panel"><header class="d-panel-head"><div><h2>Dernières remises</h2><p>Les 15 plus récentes</p></div></header><div class="d-remit-list">${board.remittances.slice(0,15).map(m=>`<div class="d-remit"><span class="d-avatar sm">${esc(initials(m.courier_name))}</span><div><strong>${esc(m.courier_name)}</strong><small>${esc(mgDate(m.created_at))} · reçu par ${esc(m.actor_name)}${m.note?' · '+esc(m.note):''}</small></div><b>${money(m.amount)}</b></div>`).join('')}</div></section>`:''}`;
 }
 function deliveriesBoardView(){
  if(boardError&&!board)return `<div class="notice error" role="alert">${esc(boardError)} ${action('board-reload','Réessayer','refresh')}</div>`;
@@ -1111,7 +1151,7 @@ function courierView(){
  const toCollect=open.filter(o=>!o.parcel).reduce((s,o)=>s+dueOf(o),0);
  return `<section class="d-kpis d-kpis-3"><div class="d-kpi"><span class="d-kpi-icon">${ic('truck')}</span><span class="d-kpi-label">Livraisons à faire</span><strong>${open.length}</strong><small>assignées à vous</small></div><div class="d-kpi"><span class="d-kpi-icon">${ic('cash')}</span><span class="d-kpi-label">À encaisser</span><strong>${money(toCollect)}</strong><small>sur ces livraisons</small></div><div class="d-kpi ${Number(cash.due)>0?'attn':''}"><span class="d-kpi-icon">${ic('wallet')}</span><span class="d-kpi-label">À remettre</span><strong>${money(cash.due||0)}</strong><small>espèces dues à la boutique</small></div></section>${remindersHtml()}
  <div class="d-toolbar"><div class="d-tabs" role="tablist">${[['todo','À faire',open.length],['done','Terminées',0]].map(([k,l,c])=>`<button type="button" role="tab" data-action="courier-tab" data-tab="${k}" class="${courierTab===k||(k==='todo'&&courierTab==='cash')?'active':''}" aria-selected="${courierTab===k}">${l}${c?`<b>${c}</b>`:''}</button>`).join('')}</div>${action('board-reload','Actualiser','refresh')}</div>
- <div class="sales-list d-list">${list.map(o=>deliveryCard(o,true)).join('')||empty(courierTab==='done'?'Aucune livraison terminée ces 30 derniers jours.':'Aucune livraison assignée pour le moment.','orders')}</div>`;
+ <div class="sales-list d-list d-list-courier">${list.map(o=>deliveryCard(o,true)).join('')||empty(courierTab==='done'?'Aucune livraison terminée ces 30 derniers jours.':'Aucune livraison assignée pour le moment.','orders')}</div>`;
 }
 /* ----- Modals ----- */
 const dOrder=id=>board?.orders.find(o=>o.id===id)||getO(id);
@@ -1136,7 +1176,7 @@ const deliveryClicks={
  'online-toggle'(){captureOnline();onlineCartOpen=!onlineCartOpen;$('.online-page')?.classList.toggle('pos-cart-open',onlineCartOpen);},
  'online-category'(b){captureOnline();onlineCategory=b.dataset.category;$('#view').innerHTML=views.online();},
  'online-more'(){captureOnline();onlineLimit+=48;updateOnline();},
- 'online-submit':()=>submitOnline(),
+ 'online-submit'(){if(!onlineCart.length)throw new Error('Ajoutez au moins un produit au panier.');onlineCartOpen=false;$('.online-page')?.classList.remove('pos-cart-open');openOnlineModal();},
 };
 function nowMgOf(v){const p=new Intl.DateTimeFormat('sv-SE',{timeZone:'Indian/Antananarivo',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}).format(new Date(v));return p.replace(' ','T');}
 const deliveryForms={
@@ -2531,7 +2571,7 @@ document.addEventListener("input", (e) => {
   if(t.id==='pos-search'){posQuery=t.value;posLimit=48;$('#pos-products').innerHTML=posProducts();}
   if(t.id==='online-search'){onlineQuery=t.value;onlineLimit=48;$('#online-products').innerHTML=onlineProducts();}
   if(t.id==='delivery-search'){deliverySearch=t.value;const pos=t.selectionStart;$('#view').innerHTML=views.deliveries();const n=$('#delivery-search');if(n){n.focus();n.setSelectionRange(pos,pos);}}
-  if(t.closest('#online-order-form')){captureOnline();if(t.name==='delivery'){const c=$('#online-cart .pos-cart-bottom');if(c){const fee=Number(onlineCustomer.delivery)||0;c.querySelectorAll('strong')[1].textContent=money(fee);c.querySelectorAll('strong')[2].textContent=money(onlineSubtotal()+fee);}}}
+  if(t.closest('#online-order-form')){captureOnline();if(t.name==='delivery'){const sm=$('#online-summary');if(sm)sm.outerHTML=onlineSummaryHtml();}}
   if(t.closest('#pos-checkout-form')){if(t.name==='paid')t.closest('form').dataset.partial='1';if(['discount','delivery'].includes(t.name))checkoutTotal(true);}
   if (t.id === "profit-product-search") { profitSearch=t.value; profitExpanded=false; $("#profit-product-results").innerHTML=profitProductRows(); }
   if (t.id === "search-products") {
@@ -2579,7 +2619,7 @@ document.addEventListener("change", (e) => {
   }
   if(t.id==='profit-product-sort') { profitSort=t.value; $('#profit-product-results').innerHTML=profitProductRows(); }
   if(t.dataset.onlineQty){captureOnline();const i=onlineCart.find(x=>x.id===t.dataset.onlineQty),p=getP(t.dataset.onlineQty),q=Number(t.value);if(i&&p){if(Number.isInteger(q)&&q>=1&&q<=p.qty-p.reserved)i.qty=q;else notify('Quantité invalide ou stock disponible insuffisant.',true);}updateOnline();}
-  if(t.closest('#online-order-form')&&['parcel','payment','region'].includes(t.name)){captureOnline();if(t.name==='parcel'&&onlineCustomer.parcel==='no')onlineCustomer.region='';updateOnline(false);}
+  if(t.closest('#online-order-form')&&['parcel','payment','region'].includes(t.name)){captureOnline();if(t.name==='parcel'&&onlineCustomer.parcel==='no')onlineCustomer.region='';refreshOnlineModal();}
   if(t.dataset.posQty){try{posQuantity(t.dataset.posQty,Number(t.value));}catch(e){notify(errorText(e),true);updatePos();}}
   if(t.closest('#pos-customer-form')){
     const f=t.closest('form');capturePosCustomer(f);
@@ -2639,7 +2679,7 @@ function updateSyncStatus() {
 }
 
 function hasOpenDraft() {
-  return modal.open || busy || imageJob.running || photoLoading.size>0 || !!document.querySelector(".report-filters [data-draft]") || !!document.activeElement?.closest('input,textarea,select,form') || [...document.forms].some(f => dirtyForms.has(f));
+  return modal.open || busy || imageJob.running || photoLoading.size>0 || !!document.querySelector(".report-filters [data-draft]") || !!document.querySelector('details.d-menu[open]') || (!!document.activeElement?.closest('input,textarea,select,form') && !document.activeElement.matches('input[type=search][id]:not(form *)')) || [...document.forms].some(f => dirtyForms.has(f));
 }
 async function applyEvents() {
   updateSyncStatus();
